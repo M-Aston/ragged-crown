@@ -9,10 +9,11 @@ const COYOTE = 0.1, BUFFER = 0.12;
 export const DRAUGHT = 24;
 
 export interface Rect { x: number; y: number; w: number; h: number }
+export interface Platform { from: number; to: number; top: number }
 export interface World {
   solids: Rect[];
   /** One-way: jump up through them, press down to drop. */
-  platforms: { from: number; to: number; top: number }[];
+  platforms: Platform[];
   /** Height of the water's surface, or null when dry. */
   water: number | null;
   /** Boots on: walk along the bottom instead of floating. */
@@ -20,14 +21,14 @@ export interface World {
 }
 export interface Move { dir: number; jump: boolean; jumpHeld: boolean; down: boolean }
 
-/** Turns a tile map into as few rectangles as possible. '.' is open, anything else is solid. */
+/** Turns a tile map into as few rectangles as possible. '.' and ' ' are open, anything else is solid. */
 export function solidsOf(map: string[], size = 16): Rect[] {
-  const out: Rect[] = [];
+  const out: Rect[] = [], open = (c: string) => c === '.' || c === ' ';
   map.forEach((row, j) => {
     for (let i = 0; i < row.length;) {
-      if (row[i] === '.') { i++; continue; }
+      if (open(row[i])) { i++; continue; }
       const from = i;
-      while (i < row.length && row[i] !== '.') i++;
+      while (i < row.length && !open(row[i])) i++;
       const x = from * size, w = (i - from) * size, y = j * size;
       const above = out.find((r) => r.x === x && r.w === w && r.y + r.h === y);
       if (above) above.h += size; else out.push({ x, y, w, h: size });

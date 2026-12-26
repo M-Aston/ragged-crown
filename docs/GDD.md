@@ -1,15 +1,15 @@
 # Ragged Crown: Game Design Document
 
-*Working title. Version 0.1, pre-production, 24 December 2026.*
+*Working title. Version 0.5, one continuous castle with fifteen places and two endings, 24 December 2026.*
 
-**One line:** a side-view pixel-art escape-room adventure where you wake in the lowest cell of a castle wearing rags, and climb out one puzzle room at a time until you walk into the throne room in shining armour.
+**One line:** a side-view pixel-art escape-room adventure where you wake in the lowest cell of a castle wearing rags, and climb out through one unbroken castle until you walk into the throne room in shining armour.
 
 | | |
 |---|---|
 | Genre | Puzzle platformer / escape room with light combat |
 | Platform | Desktop web browser (keyboard and mouse, gamepad). Touch is out of scope for v1 |
-| Length | 8 levels, about 2.5 to 3.5 hours on a first run (target, to be playtested) |
-| Session | One level is 15 to 25 minutes, with an autosave after every solved puzzle |
+| Length | 8 main rooms joined by 7 passages, about 3 to 4 hours on a first run (target, to be playtested) |
+| Session | No level screens. You walk from place to place, with an autosave after every solved step |
 | Tone | Rustic medieval that turns into high fantasy as you climb. Dry humour, never grim |
 | Tech | Phaser 4.3, TypeScript, Vite |
 
@@ -28,13 +28,24 @@ Every feature has to serve at least one of these. If it serves none, cut it.
 
 You wake chained in the oubliette under Castle Vorn, with no memory and a tally of days on the wall in **your own handwriting**.
 
-On the way up you find pieces of a magnificent suit of armour hidden in absurdly well-guarded places. It always fits.
+**What happened:** you were the king. Your crown had begun to wear *you*. You walked down through your own castle, left a piece of your armour in each place, built the puzzles to keep yourself out, and chained yourself in the deepest cell. The crown stayed on the throne, and something is still wearing it.
 
-**The twist (level 7):** you were the king. Your crown had begun to wear *you*. You broke the armour into pieces, built the puzzles to keep yourself out, and locked yourself in the deepest cell. Your body went to prison. The crown stayed on the throne, and something is still wearing it.
+**The rule: show it, don't write it.** The story was rebuilt around things you see, not things you read:
 
-**The ending (level 8)** is a choice the player makes with a verb, not a menu: put the crown on, or use the hammer from level 4.
+- **He walks down while you walk up.** A gold ghost passes you in most passages, wearing the next thing you'll find. He takes it off, leaves it there and goes on down. You're climbing back through his last night.
+- **His child.** A second ghost follows him and gets sent back. Seven small things the child dropped are hidden in the passages. They fill a row in the journal and change the last scene.
+- **The castle knows you first.** Every statue of the king has had its face or head broken off. Empty suits go down on one knee as you pass. A black pool shows you wearing the crown.
+- **The Long Gallery** (before the throne) tells it in six windows that light as you walk, one note each: finding the crown, ruling well, the crown taking over while the town burns, taking it off, walking down through the castle, the cell.
+- **After the king falls,** his ghost gets up from the throne, takes off the crown, sheds each outfit you've worn in turn, and stops exactly where you're standing.
 
-The story is told through the environment and short inscriptions. No cutscene runs longer than 15 seconds and all can be skipped.
+**The choice (the Throne)** can't be made by accident. Putting the crown on means holding E for about three seconds while the room darkens, a shadow grows behind you and the child backs away. Letting go stops it. Breaking it takes three swings of the sword, and if you stand there unsure, the king's ghost shows you how.
+
+| Ending | What you see |
+|---|---|
+| **Wear it** | The armour goes dark, you walk to the throne and sit, and years pass over the hall. Then the first room again: you, chained to the wall, with row after row of tallies. It has happened many times |
+| **Break it** | The empty suits get up as people. You walk out of the gate into sunrise, dropping each outfit until you're back in rags, and the child runs to you. With all seven keepsakes there's one more moment |
+
+Cutscenes can all be skipped. None has more than one short line in it.
 
 ## 3. Core loop
 
@@ -49,8 +60,9 @@ Each level follows the same four beats:
 
 1. **Locked in.** Arrive with no way out. The exit is visible from the start.
 2. **Three to five linked puzzles.** They reuse old verbs in new ways.
-3. **The claim.** The new gear arrives with a full-screen moment, and the sprite changes for good.
+3. **Finding it.** The new gear is something in the world that you pick up, are given or win. No popup.
 4. **The way out.** One set piece that can only be beaten with the new gear.
+5. **The passage.** The exit leads straight into a connecting place: quieter, wider, a little practice with what you just got, and a piece of the story.
 
 ## 4. Controls
 
@@ -62,14 +74,17 @@ Each level follows the same four beats:
 | Use gear (attack or verb) | Left mouse, aimed by cursor | Right trigger, aimed by right stick |
 | Heavy or charged use | Hold left mouse | Hold right trigger |
 | Swap gear | 1 to 7 or mouse wheel | Bumpers |
+| Send echoes away, let go of the chain early | Right mouse or Q | B |
 | Journal | Tab | Back |
 | Listen (hint) | Hold H | Hold Y |
+
+The chain never holds you. It comes off by itself when you stop pulling, and slips off anything that won't move.
 
 **Feel targets:** 100 ms coyote time, 120 ms jump buffer, variable jump height, full run speed in under 100 ms, input answered on the next frame.
 
 ## 5. Progression
 
-One new look, one new verb and one effects step per level. "FX" is the ceiling for that point in the game, so the finale has somewhere to go.
+One new verb per main room, and clothes from all over. Clothes and gear are separate now: a tool goes in your hand, and armour is a moment of its own. "FX" is the ceiling for that point in the game, so the finale has somewhere to go.
 
 | # | Level | You leave wearing | New gear and verb | Attack | FX |
 |---|---|---|---|---|---|
@@ -81,6 +96,19 @@ One new look, one new verb and one effects step per level. "FX" is the ceiling f
 | 6 | **The Storm Chapel** | Steel plate | **Storm Spear**: *conduct* | Chain lightning | Forked arcs, screen flash, big shake |
 | 7 | **The Mirror Keep** | Plate, helm, cape | **Sun Aegis**: *reflect* | Beam parry | Light beams, bloom |
 | 8 | **The Throne** | **Dawnplate** | **Dawnbreaker**: *all of them* | Sunburst greatsword | Everything |
+
+### Where the clothes come from
+
+| Clothes | Where | How |
+|---|---|---|
+| Rags | The Oubliette | You wake up in them |
+| Leather jerkin | The Drains | Dug out of a laundry tub. A rat lives in it |
+| Studded leather | The Drowned Cistern | Waiting with the iron boots |
+| Chainmail | The Armoury | Handed over by a dead knight on one knee |
+| Rune mail | The Sealed Library | It grows out of the gauntlet |
+| Storm plate | The Rain Court | Won. The Storm Knight kneels and gives it back |
+| Sun plate | The Mirror Keep | Raised out of the light |
+| Dawnplate | The Throne | The altar, once all four seals are open |
 
 ### Why each verb earns its place
 
@@ -109,7 +137,7 @@ Verbs combine. Water conducts, ghosts can carry the lantern, and hot metal can b
 2. What matters: "The drip has been working on that iron for years."
 3. What to do: plain instructions.
 
-Hints cost nothing. The end-of-level card simply notes whether they were used.
+Hints cost nothing. "Hold H" only shows after 50 seconds without progress and 7 seconds of standing still, and goes the moment you touch a key.
 
 ## 7. Level 1 in full: The Oubliette
 
@@ -131,19 +159,34 @@ Hints cost nothing. The end-of-level card simply notes whether they were used.
 | 2. The window | A high shutter with a thin blue line of moonlight. A hook on its edge | Throw the chain and *pull* | The shutter swings open and moonlight crosses the room, dust hanging in the beam |
 | 3. The tally | Moonlight falls on scratches that were invisible: one to four marks beside a crow, a moon, a key and a crown | Read them. The cellmate's note agrees: *"Crow wakes, moon sets, key turns, crown falls."* | The journal sketches what was seen, without solving it |
 | 4. The stones | Four carved wall stones with the same symbols, in the wrong order | Press crow, moon, key, crown | Each sinks with a deep thunk. A wrong order pops them out in a puff of dust and startles a rat |
-| 5. The grate | The floor grate unlocks but is too heavy | Hook it and *pull* while walking away | The grate screeches open. Drop into the dark. **Level complete** |
+| 5. The grate | The floor grate unlocks but is too heavy | Hook it and *pull* while walking away | The grate screeches open. Drop into the Drains |
 
 **The decoy:** the door never opens. Its slot can be looked through, and shows the guardroom of level 2 with the lantern on its hook.
 
 **Little reactions:** kick the bucket, spin the skull, scare the rat, blow the straw about. Pulling the skeleton's arm makes it slump into a more comfortable position.
 
-## 8. Levels 2 to 8
+## 8. The rest of the castle
+
+The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *Well House*, Under-Forge, *Armoury*, Sealed Library, *Rain Court*, Storm Chapel, *High Walk*, Mirror Keep, *Long Gallery*, Throne. The seven in italics are passages. You always leave one place and enter the next wearing and holding the same things.
+
+### The passages (built)
+
+| Passage | What you do | What you see |
+|---|---|---|
+| **The Drains** | Pull a gate open, find a key and a coat in the laundry, climb out | He leaves his coat in the tub |
+| **The Guard Stairs** | Burn webs, swing a ledge down with the chain | He sends the child back |
+| **The Well House** | Stomp through a slab, burn roots, climb the shaft | The black pool. You're wearing the crown in it |
+| **The Armoury** | Smash through walls, take the mail | A knight still kneeling. The suits salute once you have it on |
+| **The Rain Court** | Leave an echo on a plate, then fight the Storm Knight | He gives the knight the plate and tells them to let nobody through |
+| **The High Walk** | Drop a bridge with lightning, over the burnt town | The last goodbye |
+| **The Long Gallery** | Light a crystal with the shield, then just walk | The whole story in six windows |
+
 
 ### Level 2: Gaol Row (built)
 
 1. **The lever.** Throw the chain between the bars and pull it. The gate opens.
 2. **The guard.** Pass the table and he sends you back to the cell. He grumbles about supper, so ring the supper bell. He leaves.
-3. **The lantern.** Pull it off its hook. You take his coat as well.
+3. **The lantern.** Pull it off its hook.
 4. **The web.** Burn it.
 5. **The lamps.** Lantern light brings out ink on the guards' board: which of four cells should be lit. The sleeping prisoner in cell II is the second clue. The lantern lights a lamp and the chain puts one out.
 6. **The bridge.** The guard comes back. Cross, burn the rope post, then pull the bar off the door. If he catches you, you restart at the portcullis.
@@ -162,17 +205,45 @@ One tall room with three water levels. Without the boots you float.
 
 1. **The hammer** is stuck in slag. Light the coals, pump the bellows with the chain, and pull it out while the slag is soft.
 2. **The cracked wall.** Smash it.
-3. **The key.** Heat the bar, then hammer its three parts to match the drawing and the keyhole. Pulling it with the chain straightens it, so a mistake costs seconds.
-4. **The boiler.** Smash it to open the last gate, then run right and break two walls ahead of the blast. If it catches you, you restart by the boiler and broken walls stay broken.
+3. **The key.** Heat the bar, then hammer its three parts to match the drawing and the keyhole. Hit it in the wrong place and it snaps, and a fresh bar drops onto the anvil, so a mistake costs seconds and can never strand you. The finished key is held up, the lock lights, and the key sits in its own gold pocket beside the gear until it's used.
+4. **The boiler.** Smash it to open the last gate, then run right and break two walls ahead of a wall of fire. No text says so: the fire fills the room behind you, rats bolt for the exit, pipes burst just ahead of it and the roar grows as it closes in. If it catches you, you restart by the boiler and broken walls stay broken.
 
-### Levels 5 to 8 in brief
+### Level 5: The Sealed Library (built)
 
-| Level | Centrepiece puzzle | Set-piece exit |
-|---|---|---|
-| 5 Sealed Library | Shelves that need two people. You are both of them | A duet with three ghosts of yourself |
-| 6 Storm Chapel | Route lightning through bells, armour and puddles to play a hymn | Climb the steeple during the strike |
-| 7 Mirror Keep | A beam through five rooms whose mirrors face the wrong way | Your reflection stops copying you |
-| 8 The Throne | Four sealed doors, each needing two verbs together | The Hollow King, who wears your silhouette |
+1. **The ladder.** Burn the web off its wheels, drag it under the gallery with the chain and climb.
+2. **The Echo Gauntlet** is in a glass case. Smash it. The gauntlet records up to six seconds, then an echo repeats them until you send it away. You can have three.
+3. **The plate** holds the first door open, but it shuts before you can get there. Leave an echo on it.
+4. **The levers.** A book and a painting say moon and crown together. They're too far apart for one person.
+5. **The shelves.** Each plate raises a shelf that carries the next plate. Three plates, three echoes.
+
+### Level 6: The Storm Chapel (built)
+
+1. **The lift** goes down while its plate is held and up when it's let go. Record yourself stepping on and off, then ride it.
+2. **The Storm Spear** is held by a statue that lightning keeps hitting. Take it between strikes.
+3. **The brass balls** open gates when lightning reaches them. For the second, drag a suit of armour into the gap so the bolt can jump.
+4. **The hymn.** Ring four bells with lightning in the order on the hymn board.
+5. **The steeple.** Climb while lightning strikes where you stand, about a second after a warning. Two more balls open the hatches. A hit knocks you off your ledge.
+
+### Level 7: The Mirror Keep (built)
+
+1. **The mirrors.** Burn the cloth off one, then turn all three so sunlight reaches the crystal. One hangs out of reach and turns with the chain. Only one of the 64 arrangements works.
+2. **The Sun Aegis** turns light when you hold it up. Aim a beam at the crystal over the gate.
+3. **The second gate** only stays open while its crystal is lit. Leave an echo there holding the shield.
+4. **The portrait.** The king has your face, and the note is in your handwriting.
+5. **The reflection.** It stops copying you and steps out. Send four of its bolts back with the shield.
+
+### Level 8: The Throne (built)
+
+Four seals in any order. A tablet by each shows the two pieces of gear it wants.
+
+| Seal | Answer |
+|---|---|
+| Lantern and hammer | Heat the clasp and hit it twice before it cools |
+| Gauntlet and spear | Charge two brass balls at once. Your echo does one |
+| Boots and chain | Stomp the pedal, then pull the ring before its shutter drops |
+| Lantern and shield | Burn the curtain and turn the sunlight onto the crystal |
+
+Then the Dawnplate and Dawnbreaker, the Hollow King (section 9), and the choice (section 2).
 
 ## 9. Combat
 
@@ -180,7 +251,10 @@ Combat is seasoning, about 15% of play. **Enemies are puzzle pieces with legs.**
 
 - Five hearts, generous checkpoints and no lives. A defeat costs under ten seconds.
 - Hit feedback, in order: hit-stop (40 to 90 ms), white flash, knockback, particles, shake.
-- **The Hollow King** fights with the verb you used last, so the fight is about choosing what to teach him.
+- **The Storm Knight** (the Rain Court) is armoured all over, so the hammer only counts while their spear is stuck in the ground. Jump the thrust and it sticks. They also leap, and call lightning down on marked spots. Four hits. They can't tell an echo from you. While they're guarded, blows ring off a blue ward ("Shielded") and their bar is grey. While the spear is stuck they turn gold, the spear crackles and the bar goes gold ("Vulnerable"). Their entrance: the rain drops away, lightning hits them with one huge iron note, and they get up over two bars of music that run straight into the fight. After a defeat it's one bar.
+- **Your reflection** (level 7) waits until your shield is down before it throws. Four returned bolts beat it, and it gets faster each time.
+- **The Hollow King** (level 8) answers whatever you did last. Slash and he charges, swing big and he leaps and sends out shockwaves, do neither and he throws bolts you can knock back at him. Halfway down he loses his temper once and throws seven.
+- **His entrance** runs about 13 seconds, counted in bars with the music: the doors shut, the fires go out towards the throne, lightning shows who's in the chair, the empty suits kneel to him, he gets up, the shadow in the crown stands behind him, and everything lands on one blow. After a defeat it's about four seconds. Any of it can be skipped.
 
 ## 10. Effects and immersion
 
@@ -195,7 +269,7 @@ Combat is seasoning, about 15% of play. **Enemies are puzzle pieces with legs.**
 
 **Always alive:** flickering lights, dust in light beams, drips, rats and a breathing idle animation. Props react to being walked past.
 
-**Audio:** layered music that adds an instrument with every piece of gear. Room reverb changes by level. Every interactive material has its own sound.
+**Audio:** quiet ambience most of the time, so that music means something when it comes. Six pieces for six moments: the Storm Knight, the forge blast, the steeple, the reflection, the king, and the king once he's angry. The king's three pieces (his waking, the fight, and the fight once he's angry) and the Storm Knight's two (getting up, and the fight) are written out bar by bar in `src/core/score.ts` for choir, brass, strings and war drums. The knight has an anvil where the king has a choir. One six-note tune runs through all of it: slow in the gallery, note by note as the king's ghost sheds his armour, and warm on the road home. Room reverb changes by level. Every interactive material has its own sound.
 
 ## 11. HUD
 
@@ -206,6 +280,7 @@ The rule is **quiet until needed**.
 - **No boxes.** Speech is a few outlined words over whoever said it. Notes are torn paper, the journal is an open book, and menus are plain lettering.
 - **Plain words.** Say it the way a person would, in as few words as possible. The hero says "Ow. My head." If a line only describes what's on screen, cut it.
 - **Bottom right:** round gear medallions, with the one in hand in gold.
+- **Bottom left:** what the thing in hand does, in two or three small words a line: "Swing", "Throw chain". Only what would work right now, so "Q Dismiss echo" is there only while there's an echo.
 - **Top right:** the journal icon, which glints when a clue has been added.
 - Text is drawn at screen resolution with a dark outline, so it stays readable over any effect. The HUD does not shake.
 
@@ -253,6 +328,10 @@ Target machine: a laptop with integrated graphics, at 1080p, in Chrome, Edge or 
 
 **Levels 1 to 4 (same machine and day).** Script and GPU time together: 1.3 to 1.5 ms median and at most 3.1 ms 99th percentile, including the flood and the corridor collapse. Taken by stepping the game by hand.
 
+**All eight levels (same machine and day).** Script time for levels 5 to 8: 0.6 to 0.7 ms median, at most 2.0 ms 99th percentile and 38 draw calls, including both fights. This is script time only, so it isn't comparable with the two lines above. Taken by stepping the game by hand; integrated graphics are still untested.
+
+**With the passages (same machine and day).** Whole frames in six of the new scenes, stepped by hand: 0.5 to 1.6 ms on average.
+
 **How we stay inside it**
 
 - Render at 480 x 270 and scale up. Lighting and filters cost about a sixteenth of what they would at 1080p.
@@ -272,7 +351,7 @@ src/
   fx/            trauma shake, hit-stop, particles, lightning
   entities/      player, enemies, interactive props
   puzzles/       small reusable state machines
-  levels/        one data file per level
+  levels/        one data file per main room, one for all the passages
   ui/            HUD, journal, menus
 ```
 
@@ -293,8 +372,9 @@ src/
 | **1. Vertical slice** (built 24 December 2026, waiting on a new-player test) | Level 1 complete, with sound, HUD, saves and hints | A new player escapes without help |
 | **2. Verb kit** | All seven verbs in a grey-box test room | Every pair of verbs does something sensible |
 | **3. First half** (built 24 December 2026, waiting on a new-player test) | Levels 2 to 4 | Playable from start to forge |
-| **4. Second half** | Levels 5 to 8 and both endings | Playable from start to finish |
-| **5. Polish** | Balance, performance pass, accessibility, trailer moments | Every budget met |
+| **4. Second half** (built 24 December 2026, waiting on a new-player test) | Levels 5 to 8 and both endings | Playable from start to finish |
+| **5. One castle** (built 24 December 2026, waiting on a new-player test) | Seven passages, clothes found in the world, the Storm Knight, the story without words, both endings | Someone new can say who they were and what each ending meant |
+| **6. Polish** | Balance, performance pass, accessibility, trailer moments | Every budget met |
 
 ## 16. Risks
 

@@ -1,11 +1,11 @@
 /** One place for keyboard, mouse and gamepad. The game asks about actions, never about keys. */
-export type Action = 'left' | 'right' | 'down' | 'jump' | 'interact' | 'use' | 'release' | 'journal' | 'hint' | 'pause' | 'gear1' | 'gear2' | 'gear3' | 'next' | 'prev';
+export type Action = 'left' | 'right' | 'down' | 'jump' | 'interact' | 'use' | 'release' | 'journal' | 'hint' | 'pause' | 'gear1' | 'gear2' | 'gear3' | 'gear4' | 'gear5' | 'gear6' | 'gear7' | 'next' | 'prev';
 export type Device = 'keys' | 'pad';
 
 const KEYS: Record<string, Action> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',
   Space: 'jump', KeyW: 'jump', ArrowUp: 'jump', KeyE: 'interact', KeyF: 'use', KeyQ: 'release',
-  Digit1: 'gear1', Digit2: 'gear2', Digit3: 'gear3', Tab: 'journal', KeyH: 'hint', Escape: 'pause',
+  Digit1: 'gear1', Digit2: 'gear2', Digit3: 'gear3', Digit4: 'gear4', Digit5: 'gear5', Digit6: 'gear6', Digit7: 'gear7', Tab: 'journal', KeyH: 'hint', Escape: 'pause',
 };
 /** Standard gamepad mapping. */
 const PAD: [number, Action][] = [[0, 'jump'], [2, 'interact'], [7, 'use'], [1, 'release'], [8, 'journal'], [3, 'hint'], [9, 'pause'], [14, 'left'], [15, 'right'], [13, 'down'], [5, 'next'], [4, 'prev']];
@@ -84,6 +84,8 @@ export class Input {
   }
 
   down(a: Action) { return !this.menu && (this.held.has(a) || this.pad.has(a)); }
+  /** True while anything but the hint key is being pressed: somebody is playing. */
+  get busy() { return [...this.held, ...this.pad].some((a) => a !== 'hint'); }
   /** True once per press. */
   hit(a: Action) { return this.hits.delete(a); }
   /** Presses nobody wanted are forgotten, so they can't fire later. Jump and down wait for the next physics step. */

@@ -17,7 +17,7 @@ async function start() {
   const levels = LEVELS.map((L) => new L());
   // The first scene in the list is the one that opens, behind the title.
   const asked = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('level')) : 0;
-  const first = levels[(asked || reached().current) - 1] ?? levels[0];
+  const first = levels.find((l) => l.def.n === (asked || reached().current)) ?? levels[0];
   const scenes = bench ? await import('./techtest/scenes.ts').then((m) => m.scenes) : [first, ...levels.filter((l) => l !== first), new Hud()];
   const input = new Input(stage, { w: VIEW_W, h: VIEW_H });
   const game = new Phaser.Game({
@@ -31,7 +31,7 @@ async function start() {
     render: { maxLights: 10, powerPreference: 'high-performance' },
     scale: { mode: Phaser.Scale.NONE, width: VIEW_W, height: VIEW_H, zoom: wholeZoom() },
     scene: scenes,
-    callbacks: { preBoot: (g) => { if (!bench) { g.registry.set('input', input); g.registry.set('ui', new Overlay(stage, input)); g.registry.set('names', levels.map((l) => l.def.name)); g.registry.set('levels', levels.map((l) => l.def.key)); g.registry.set('play', asked > 0); } } },
+    callbacks: { preBoot: (g) => { if (!bench) { g.registry.set('input', input); g.registry.set('ui', new Overlay(stage, input)); g.registry.set('places', levels.map((l) => ({ n: l.def.n, key: l.def.key, name: l.def.name }))); g.registry.set('levels', levels.map((l) => l.def.key)); g.registry.set('play', asked > 0); } } },
   });
   keepWholeZoom(game, stage);
   for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => audio.unlock());
@@ -40,7 +40,7 @@ async function start() {
     const { playthrough } = await import('./techtest/playthrough.ts');
     const { checkMenus } = await import('./techtest/menus.ts');
     const { checkSaves } = await import('./techtest/saves.ts');
-    const begin = () => { const meter = startMeter(game, bench); Object.assign(window, { game, meter, audio, input, playthrough: (level?: number, stopAt?: string) => playthrough(game, level, stopAt), checkSaves: (most?: number) => checkSaves(game, most), checkMenus: () => checkMenus(game.registry.get('ui')) }); };
+    const begin = () => { const meter = startMeter(game, bench); Object.assign(window, { game, meter, audio, input, playthrough: (level?: number, stopAt?: string) => playthrough(game, level, stopAt), checkSaves: (most?: number, only?: number[]) => checkSaves(game, most, only), checkMenus: () => checkMenus(game.registry.get('ui')) }); };
     if (game.isBooted) begin(); else game.events.once(Phaser.Core.Events.READY, begin);
   }
 }

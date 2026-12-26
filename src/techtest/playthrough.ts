@@ -1,8 +1,15 @@
 import type Phaser from 'phaser';
 import { LAYOUT as L3 } from '../levels/cistern.ts';
+import { BELLS, HYMN, LAYOUT as L6 } from '../levels/chapel.ts';
 import { LAYOUT as L4 } from '../levels/forge.ts';
 import { LAYOUT as L2 } from '../levels/gaol.ts';
+import { LAYOUT as L7 } from '../levels/keep.ts';
+import { LAYOUT as L5 } from '../levels/library.ts';
 import { ANSWER, LAYOUT as L1 } from '../levels/oubliette.ts';
+import { LAYOUT as L8 } from '../levels/throne.ts';
+import { after, CELL, ROAD } from '../levels/order.ts';
+
+import { keepSave } from './saves.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
@@ -20,7 +27,16 @@ class Player {
   key(type: 'keydown' | 'keyup', code: string) { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })); }
   down(...codes: string[]) { codes.forEach((c) => this.key('keydown', c)); }
   up(...codes: string[]) { codes.forEach((c) => this.key('keyup', c)); }
-  tick(n = 1) { for (let i = 0; i < n; i++) { this.t += 1000 / 60; this.frames++; this.game.step(this.t, 1000 / 60); } }
+  tick(n = 1) { for (let i = 0; i < n; i++) { this.t += 1000 / 60; this.frames++; this.game.step(this.t, 1000 / 60); this.bounds(); } }
+  private strays = new Set<string>(); private hung = new WeakMap<object, number>();
+  /** Nobody and nothing may be inside solid rock, or standing on air. */
+  private bounds() {
+    const s = this.scene; if (!s.def || !s.scene.isActive() || s.mode === 'title') return;
+    const rock = (x: number, y: number) => s.def.map[Math.floor(y / 16)]?.[Math.floor(x / 16)] === '#', stray = (what: string, x: number, y: number) => { if (!this.strays.has(what)) { this.strays.add(what); this.log.push(`OUT OF BOUNDS: ${what} at ${x.toFixed(0)},${y.toFixed(0)}`); } };
+    for (const a of s.actors) { if (a.shown <= 0.05) continue; for (const d of [-6, 6]) if (rock(a.x + d, a.y - 12)) stray(a.sheet, a.x, a.y); const f = s.ground.floor(a.x, a.y); const n = f < Infinity && f > a.y + 2 && !a.vy ? (this.hung.get(a) ?? 0) + 1 : 0; this.hung.set(a, n); if (n > 2) stray(`${a.sheet} in the air`, a.x, a.y); }
+    for (const k of ['knight', 'king', 'shade']) if (s[k] && !s[k].hidden) for (const d of [-8, 8]) if (rock(s[k].x + d, s[k].y - 12)) stray(k, s[k].x, s[k].y);
+    for (const k of ['crate', 'buoy']) if (s[k]?.getData?.('loose')) { const b = s[k].getBounds(); for (const x of [b.x + 3, b.right - 3]) for (const y of [b.y + 3, b.bottom - 4]) if (rock(x, y)) stray(k, x, y); }
+  }
   until(what: string, ok: () => boolean, max = 600) {
     for (let i = 0; i < max; i++) { if (ok()) return; this.tick(); }
     throw new Error(`stuck: ${what} (x ${this.x.toFixed(0)}, y ${this.y.toFixed(0)}, ${JSON.stringify(this.s)})`);
@@ -42,6 +58,20 @@ class Player {
     try { this.until(`pull ${id}`, ok, max); } finally { this.up('KeyF'); }
     this.tick(10);
   }
+  /** Jump from wherever this is to the ledge `to`. True if it worked. */
+  hop(to: { from: number; to: number; top: number }, x0: number, x1: number) {
+    const mid = (to.from + to.to) / 2, start = Math.min(x1 - 8, Math.max(x0 + 8, mid)); this.walk(start);
+    this.down('Space');
+    for (let i = 0; i < 90; i++) { const d = mid - this.x; this.up('KeyA', 'KeyD'); if (Math.abs(d) > 5) this.down(d > 0 ? 'KeyD' : 'KeyA'); this.tick(); if (i > 8 && this.scene.body.grounded) break; }
+    this.up('Space', 'KeyA', 'KeyD'); this.tick(8);
+    return Math.abs(this.y - to.top) < 1;
+  }
+  /** Record this much standing still. */
+  echo(seconds: number, digit = 'Digit4', during?: () => void) { const n = this.scene.echoes.length; this.tap(digit); this.tap('KeyF'); this.expect('no recording', !!this.scene.tape); during?.(); this.tick(Math.round(seconds * 60)); if (this.scene.tape) { this.tap(digit); this.tick(16); this.tap('KeyF'); } this.expect('no echo', this.scene.echoes.length > n); }
+  /** Waits while something is picked up or put on. */
+  got() { for (let i = 0; i < 100 && this.scene.mode !== 'cine'; i++) this.tick(); if (this.scene.mode === 'cine') { this.tick(75); this.at('putting it on'); } this.until('hands free', () => this.scene.mode === 'play', 400); this.at('claim'); }
+  /** Hops up a list of small ledges, [middle, top], starting from between two points. */
+  climb(ledges: [number, number][], x0: number, x1: number) { for (const [x, top] of ledges) { const to = { from: x - 32, to: x + 32, top }; if (!this.hop(to, x0, x1)) { this.until('land', () => this.scene.body.grounded); throw new Error(`missed the ledge at ${x},${top} (x ${this.x.toFixed(0)}, y ${this.y.toFixed(0)})`); } x0 = to.from; x1 = to.to; } }
   use(what: string, ok: () => boolean) { this.tap('KeyE'); this.until(what, ok, 90); }
   expect(what: string, ok: boolean) { if (!ok) throw new Error(`${what} (x ${this.x.toFixed(0)}, y ${this.y.toFixed(0)}, ${JSON.stringify(this.s)})`); }
   /** Marks progress. Throws a quiet stop when asked to halt here. */
@@ -52,7 +82,7 @@ const STOP = new Error('stopped');
 function oubliette(p: Player) {
   p.until('waking', () => p.scene.mode === 'play'); p.at('awake');
   for (let i = 1; i <= 3; i++) { p.walk(100); p.down('KeyD'); p.until(`yank ${i}`, () => p.s.yanks >= i); p.up('KeyD'); p.tick(40); p.at(`yank ${i}`); }
-  p.until('claim', () => p.menu); p.at('claim'); p.button(); p.tick(30);
+  p.got(); p.tick(30);
   p.walk(137); p.tap('KeyF'); p.tick(30); p.expect('the shutter can be reached from the floor', !p.scene.hooked); p.at('too far');
   p.down('Space'); p.tick(16); p.down('KeyF'); p.until('hook the shutter', () => p.scene.hooked?.id === 'shutter', 60); p.up('Space');
   p.at('hooked');
@@ -78,7 +108,7 @@ function gaol(p: Player) {
   p.down('KeyD'); p.until('spotted', () => !p.s.gate); p.up('KeyD'); p.at('spotted'); p.tick(60); p.expect('not put back in the cell', p.x < L2.gate);
   p.walk(150); p.haul('lever', () => p.s.gate); p.tick(60);
   p.walk(250); p.at('bell'); p.haul('bell', () => p.s.supper); p.tick(60); p.at('supper'); p.tick(60);
-  p.walk(330); p.haul('lantern', () => p.s.lantern); p.until('claim', () => p.menu, 90); p.at('claim'); p.button(); p.tick(20); p.at('coat');
+  p.walk(330); p.haul('lantern', () => p.s.lantern); p.got(); p.tick(20); p.at('coat');
   p.walk(L2.table + 14); p.tap('KeyE'); p.expect('the orders did not open', p.menu); p.at('orders'); p.button();
   p.walk(376); p.at('web'); p.tap('KeyF'); p.until('web', () => p.s.web, 60); p.tick(16); p.at('burning'); p.tick(60);
   p.walk(L2.rota.x); p.until('rota', () => p.s.rota); p.tick(30); p.at('rota'); p.tap('Tab'); p.at('journal'); p.button();
@@ -101,7 +131,7 @@ function cistern(p: Player) {
   p.haul('crate', () => p.scene.crateX < L3.plate + 8); p.expect('the crate missed', p.s.crate === 'over'); p.at('crate');
   p.down('KeyA'); p.until('back to the ledge', () => p.x < 188); p.down('Space'); p.until('up on the ledge', () => p.x < 160); p.up('Space'); p.up('KeyA'); p.tick(40);
   p.walk(L3.valve1.x); p.use('drain', () => p.s.water === 'low'); p.until('crate lands', () => p.s.grille); p.tick(60); p.at('grille');
-  p.down('KeyD'); p.until('swim to the boots', () => p.x > L3.boots - 12, 900); p.up('KeyD'); p.tick(10); p.at('alcove'); p.tap('KeyE'); p.until('claim', () => p.menu, 60); p.at('claim'); p.button();
+  p.down('KeyD'); p.until('swim to the boots', () => p.x > L3.boots - 12, 900); p.up('KeyD'); p.tick(10); p.at('alcove'); p.tap('KeyE'); p.got();
   p.down('KeyA'); p.until('out of the alcove', () => p.x < 246, 900); p.up('KeyA'); p.tick(20);
   // Three hops back up: two steps, then the ledge.
   const hop = (y: number, to: number) => { p.down('Space'); const c = to < p.x ? 'KeyA' : 'KeyD'; p.tick(6); p.down(c); p.until(`hop to ${y}`, () => (c === 'KeyA' ? p.x <= to : p.x >= to), 60); p.up(c); p.until(`land at ${y}`, () => p.scene.body.grounded, 80); p.up('Space'); p.expect(`missed the step at ${y}`, p.y === y); };
@@ -117,35 +147,184 @@ function cistern(p: Player) {
 
 function forge(p: Player) {
   p.tick(20); p.at('arrive'); p.walk(196); p.tap('KeyF'); p.until('coals', () => p.s.lit, 60); p.tick(20); p.at('lit');
+  // The hammer won't come yet. The chain must let go by itself: held, let go of, or walked away from.
+  const cold = (how: string, act: () => void) => { p.down('KeyF'); p.until('hook the cold hammer', () => p.scene.hooked?.id === 'hammer', 60); act(); p.expect(`the chain stayed on the hammer when ${how}`, !p.scene.hooked); p.up('KeyF', 'KeyA'); p.tick(40); };
+  p.walk(286); p.tap('Digit1'); cold('held', () => p.tick(70)); cold('let go of', () => { p.up('KeyF'); p.tick(30); }); cold('walked away from', () => { p.up('KeyF'); p.down('KeyA'); p.tick(60); }); p.at('unhooked'); p.walk(196);
   p.tap('Digit1'); for (let i = 0; i < 6 && !p.s.soft; i++) { p.down('KeyF'); p.until('pump', () => p.scene.refill > 0, 120); p.up('KeyF'); p.tick(24); } p.expect('the slag never softened', p.s.soft); p.at('soft');
-  p.walk(286); p.haul('hammer', () => p.s.hammer); p.until('claim', () => p.menu, 120); p.at('claim'); p.button(); p.tick(20);
+  p.walk(286); p.haul('hammer', () => p.s.hammer); p.got(); p.tick(20);
   const hit = () => { p.tap('KeyF'); p.tick(34); };
   p.walk(422); p.at('wall'); for (let i = 0; i < 3; i++) hit(); p.expect('the wall stood', p.s.w0 === 3); p.at('through');
   p.walk(L4.orders); p.tap('KeyE'); p.expect('the orders did not open', p.menu); p.at('orders'); p.button(); p.walk(L4.plan.x); p.expect('the drawing went unseen', p.s.plan); p.at('plan');
   const bar = (i: number) => p.scene.segX(i) as number, stand = (i: number) => { p.walk(bar(i) - 60); p.walk(bar(i) - 24, 1.5); };
   stand(1); p.tap('Digit2'); p.tap('KeyF'); p.until('heat', () => p.s.hot, 60); p.tap('Digit3'); p.at('hot');
-  stand(1); hit(); p.expect('the middle was not hit', p.s.k1 === 2); p.tap('Digit1'); p.haul('bar', () => p.s.k1 === 3); p.at('straightened'); p.tap('Digit3');
-  if (!p.s.hot) throw new Error('went cold');
-  stand(0); hit(); hit(); p.at('first part'); stand(2); hit(); p.expect('no key', p.s.key); p.tick(40); p.at('key');
+  stand(1); p.tap('KeyF'); p.until('snap', () => p.scene.fresh2 > 0, 40); p.expect('the bar kept its shape', p.s.k1 === 3 && !p.s.hot); p.tick(14); p.at('snapped'); p.tick(90);
+  p.expect('no new bar', p.scene.fresh2 <= 0); p.tap('Digit2'); p.tap('KeyF'); p.until('heat again', () => p.s.hot, 60); p.tap('Digit3');
+  stand(0); hit(); hit(); p.at('first part'); stand(2); hit(); p.expect('no key', p.s.key); p.tick(100); p.at('held up'); p.tick(70); p.at('what it is for'); p.until('pocketed', () => p.scene.mode === 'play', 200); p.tick(20); p.at('key');
   p.walk(L4.lock.x); p.use('lock', () => p.s.gate); p.tick(70); p.walk(796); p.at('boiler'); hit(); p.expect('the boiler stood', p.s.boiler); p.at('boom');
   // Standing still is fatal, and puts you back by the boiler.
+  const seen = p.scene.blast; p.tick(40); p.expect('the fire is not coming', p.scene.blast > seen + 15); p.expect('the fire is out of sight', p.scene.blast > p.scene.trauma.x + 20);
   p.until('caught', () => !p.s.boiler, 600); p.tick(70); p.expect('not put back', p.x < 800); p.at('caught');
   p.walk(796); hit(); p.expect('the boiler stood', p.s.boiler); p.tick(10);
   for (const [i, w] of L4.walls.entries()) { p.down('KeyD'); p.until(`run to wall ${i + 1}`, () => p.x > w - 24); if (i === 1) p.at('running'); p.tick(6); for (let k = 0; k < 2; k++) hit(); p.expect(`wall ${i + 1} stood`, p.s[`w${i + 1}`] === 2); }
   p.log.push(`the blast was ${(p.x - p.scene.blast).toFixed(0)} px behind`); p.until('escape', () => p.s.out); p.up('KeyD');
 }
 
-const RUNS = [oubliette, gaol, cistern, forge];
+function library(p: Player) {
+  p.tick(20); p.at('arrive'); p.walk(L5.plate); p.down('KeyD'); p.tick(170); p.up('KeyD'); p.expect('got through the first door alone', !p.s.in2); p.at('shut out');
+  p.walk(90); p.tap('Digit1'); p.expect('the ladder rolled', Math.abs(p.scene.ladderX - L5.ladder.start) < 1); p.tap('Digit2'); p.tap('KeyF'); p.until('web', () => p.s.web, 60); p.tick(40); p.at('web');
+  p.tap('Digit1'); for (const x of [200, 250, 300, 345]) { p.walk(x); p.haul('ladder', () => p.scene.ladderX >= Math.min(L5.ladder.to, x - 26)); } p.at('ladder');
+  const lx = p.scene.ladderX; for (const top of L5.rungs) p.expect(`missed the rung at ${top}`, p.hop({ from: lx - 20, to: lx + 20, top }, lx - 20, lx + 20)); p.expect('missed the gallery', p.hop(L5.gallery, lx - 20, lx + 20)); p.at('gallery');
+  p.walk(L5.case - 24); p.tap('Digit3'); p.tap('KeyF'); p.until('case', () => p.s.gauntlet, 60); p.tick(8); p.at('smash'); p.got(); p.tick(20);
+  p.walk(L5.memo); p.tap('KeyE'); p.expect('the memo did not open', p.menu); p.at('memo'); p.button(); p.expect('memo', p.s.memo);
+  p.down('KeyA'); p.until('off the gallery', () => p.x < 270); p.up('KeyA'); p.walk(L5.plate); p.tick(10); p.echo(1); p.at('echo'); p.down('KeyD'); p.until('through', () => p.s.in2, 400); p.up('KeyD'); p.at('through');
+  p.walk(L5.book); p.tap('KeyE'); p.expect('the book did not open', p.menu); p.at('book'); p.button();
+  const x = Object.fromEntries(L5.levers); p.walk(x.crow); p.tap('KeyE'); p.tick(70); p.expect('a wrong lever counted', !p.s.door2); p.at('wrong');
+  p.walk(x.moon); p.echo(0.6, 'Digit4', () => p.tap('KeyE')); p.walk(x.crown); p.at('crown'); p.tap('KeyE'); p.until('both', () => p.s.door2, 120); p.tick(100); p.at('door 2');
+  p.walk(L5.plateA); p.tick(60); p.at('first shelf'); p.echo(1);
+  let from: number[] = [990, 1124];
+  L5.steps.forEach((q, i) => { const to = { from: q.x - 42, to: q.x + 42, top: q.top }; p.expect(`missed shelf ${i + 1}`, p.hop(to, from[0], from[1]) || p.hop(to, from[0], from[1])); p.walk(q.x); if (i < 2) { p.tick(50); p.echo(0.5); } from = [to.from, to.to]; });
+  p.at('shelves'); p.expect('missed the ledge', p.hop({ from: 1456, to: 1500, top: L5.ledge }, from[0], from[1])); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+
+function chapel(p: Player) {
+  p.tick(20); p.at('arrive'); p.walk(L6.note); p.tap('KeyE'); p.expect('the note did not open', p.menu); p.at('note'); p.button();
+  p.walk(L6.plate); p.tick(10); p.tap('Digit4'); p.tap('KeyF'); p.tick(170); p.down('KeyD'); p.until('off the plate', () => p.x > 130); p.up('KeyD'); p.until('six seconds', () => !p.scene.tape, 400); p.at('echo');
+  p.walk(240); p.until('lift comes down', () => p.scene.pad.top > L6.floor - 1, 700); p.walk(L6.lift.x); p.expect('the lift left early', p.y > 640); p.until('ride up', () => p.y < L6.lift.up + 1, 600); p.at('lift');
+  p.expect('missed the balcony', p.hop({ ...L6.balcony, to: 390 }, L6.lift.x - 32, L6.lift.x + 32));
+  p.until('the statue charges', () => p.scene.hot, 400); p.walk(L6.statue); p.until('charge', () => p.scene.storm > 3.7, 400); p.tap('KeyE'); p.tick(4); p.at('zapped'); p.expect('took the spear through lightning', !p.s.spear); p.tick(60);
+  for (let i = 0; i < 5 && !p.s.spear; i++) { const b = p.scene.body; if (b.y > 560) throw new Error('knocked off the balcony'); p.until('calm', () => p.scene.storm > 0.7 && p.scene.storm < 1.6, 400); p.walk(L6.statue + 10); p.tap('KeyE'); p.tick(20); }
+  p.expect('no spear', p.s.spear); p.at('strike'); p.got(); p.tick(30);
+  p.walk(480); p.down('KeyD'); p.until('down', () => p.y === L6.floor); p.up('KeyD'); p.tick(10); p.tap('KeyF'); p.tick(6); p.at('zap'); p.until('gate 1', () => p.s.gate1, 30); p.tick(80);
+  p.tap('Digit1'); p.walk(725); p.haul('suit', () => p.scene.suitX > 705); p.walk(795); p.haul('suit', () => p.scene.suitX > 779); p.walk(875); p.tap('Digit5'); p.tap('KeyF'); p.tick(30); p.expect('the arc jumped too far', !p.s.gate2);
+  p.tap('Digit1'); p.haul('suit', () => p.scene.suitX > 860); p.tap('Digit5'); p.tick(20); p.tap('KeyF'); p.tick(4); p.at('chain lightning'); p.until('gate 2', () => p.s.gate2, 30); p.tick(80);
+  p.walk(L6.board); p.tap('KeyE'); p.until('hymn', () => p.s.hymn, 30); p.tick(50); p.tap('Tab'); p.at('journal'); p.button();
+  p.walk(L6.bells[0]); p.tap('KeyF'); p.tick(50); p.expect('a wrong bell counted', p.s.notes === 0);
+  for (const [i, k] of HYMN.entries()) { p.walk(L6.bells[BELLS.indexOf(k)]); p.tap('KeyF'); p.tick(36); p.expect(`bell ${i + 1}`, p.s.notes === i + 1); if (i === 1) p.at('bells'); } p.tick(80); p.at('gate 3');
+  p.down('KeyD'); p.until('steeple', () => p.x > 1530); p.up('KeyD');
+  const up = (top: number) => ({ from: 1512, to: 1836, top }), S = L6.steps, hole = (top: number) => ({ from: 1630, to: 1658, top });
+  const route = [up(L6.floor), ...S.slice(0, 4), up(496), ...S.slice(4, 8), up(320), ...S.slice(8), L6.landing]; let falls = 0;
+  for (let i = 1; i < route.length;) {
+    const to = route[i].from === 1512 ? hole(route[i].top) : route[i];
+    if (p.hop(to, route[i - 1].from, route[i - 1].to)) { const y0 = p.y; if (i === 4) p.at('climbing'); if (i === 3 && !p.s.h0) { for (let k = 0; k < 4 && !p.s.h0 && p.y === y0; k++) { p.walk(1754); p.tap('KeyF'); p.tick(40); } if (!p.s.h0) { if (++falls > 40) throw new Error('hatch 1'); i = 1; while (i < route.length && Math.abs(route[i - 1].top - p.y) > 1) i++; continue; } p.at('hatch 1'); } if (i === 6 && !p.s.h1) { for (let k = 0; k < 4 && !p.s.h1 && p.y === y0; k++) { p.walk(1576); p.tap('KeyF'); p.tick(40); } if (!p.s.h1) { if (++falls > 40) throw new Error('hatch 2'); i = 1; while (i < route.length && Math.abs(route[i - 1].top - p.y) > 1) i++; continue; } } i++; } else { p.until('land', () => p.scene.body.grounded); if (++falls > 40) throw new Error(`fell too often, step ${i} y ${p.y}`); i = 1; while (i < route.length && Math.abs(route[i - 1].top - p.y) > 1) i++; }
+  }
+  p.log.push(`${falls} falls`); p.at('top'); p.walk(L6.exit - 6); p.until('out', () => p.s.out, 60);
+}
+
+function keep(p: Player) {
+  p.tick(20); p.at('arrive'); const [a, b, c] = L7.mirrors;
+  p.walk(a.x + 16); while (p.s.a !== 1) { p.tap('KeyE'); p.tick(30); } p.walk(280); p.tap('Digit2'); p.tap('KeyF'); p.until('cloth', () => p.s.cloth, 60); p.tick(40); p.at('cloth');
+  p.walk(b.x + 16); while (p.s.b !== 3) { p.tap('KeyE'); p.tick(30); } p.walk(c.x + 30); p.tap('Digit1'); p.at('two mirrors'); for (let i = 0; i < 3; i++) { const was = p.s.c; p.haul('mirror', () => p.s.c !== was); p.tick(20); }
+  p.until('case', () => p.s.open, 60); p.tick(60); p.at('light'); p.walk(L7.shield); p.tap('KeyE'); p.got(); p.tick(30);
+  p.walk(230); p.tap('Digit6'); p.down('KeyF'); p.tick(8); p.at('shield'); p.until('gate 1', () => p.s.gate1, 90); p.up('KeyF'); p.tick(60); p.at('gate 1');
+  p.walk(L7.sign); p.tap('KeyE'); p.expect('the sign did not open', p.menu); p.button();
+  p.walk(L7.portrait); p.tap('KeyE'); p.expect('the portrait did not open', p.menu); p.at('portrait'); p.button(); p.tick(10); p.expect('gate 2 opened by itself', !p.s.in3);
+  p.walk(L7.sun[1]); p.tap('Digit4'); p.tap('KeyF'); p.tap('Digit6'); p.down('KeyF'); p.until('six seconds', () => !p.scene.tape, 400); p.up('KeyF'); p.at('echo holds the light');
+  p.down('KeyD'); p.until('gate 2', () => p.s.in3, 1500); p.up('KeyD'); p.tick(30); p.at('gate 2');
+  p.walk(1180); p.at('reflection'); p.down('KeyD'); p.until('wake', () => p.s.woke); p.up('KeyD'); p.tick(90); p.at('staring'); p.tick(60); p.at('shatter');
+  p.until('beaten', () => !p.s.woke, 3600); p.at('beaten'); p.tick(90); p.expect('not put back', p.x < 1100);
+  p.down('KeyD'); p.until('wake again', () => p.s.woke); p.up('KeyD'); p.tick(150);
+  p.tap('Digit6'); let up = false, shown = false;
+  p.until('the other one', () => { const s = p.scene, want = (s.mind === 'aim' && s.t > 0.35) || s.mind === 'shoot' || s.bolts.all.some((q: any) => q.on && !q.mine); if (want !== up) { up = want; if (up) p.down('KeyF'); else p.up('KeyF'); } if (!shown && p.s.hits === 2 && s.mind === 'shoot') { shown = true; p.at('duel'); } p.expect('lost the duel', p.s.woke); return p.s.broken; }, 6000);
+  p.up('KeyF'); p.log.push(`${p.scene.hearts ?? 'no'} hearts left`); p.at('broken'); p.tick(60); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+
+function throne(p: Player, wear = false) {
+  p.tick(20); p.at('arrive'); p.walk(100); p.tap('Digit3'); p.tap('KeyF'); p.tick(40); p.expect('cold iron gave way', !p.s.blows); p.tap('Digit2'); p.tap('KeyF'); p.until('hot', () => p.s.hot, 60); p.tick(20); p.at('hot'); p.tap('Digit3'); p.walk(112); for (let i = 0; i < 2; i++) { p.tap('KeyF'); p.tick(36); } p.expect('the clasp held', p.s.clasp); p.at('clasp');
+  p.walk(L8.orbs[0] - 50); p.tap('Digit4'); p.tap('KeyF'); p.tap('Digit5'); p.tick(10); p.tap('KeyF'); p.tick(40); p.tap('Digit4'); p.tick(10); p.tap('KeyF'); p.expect('no echo', p.scene.echoes.length === 1);
+  p.tap('Digit5'); p.walk(L8.orbs[1] - 60); p.until('the echo strikes', () => p.s.q0, 200); p.tap('KeyF'); p.tick(3); p.at('orbs'); p.until('orbs', () => p.s.orbs, 60); p.tick(60);
+  p.walk(L8.pedal); p.tap('Digit1'); p.down('Space'); p.tick(14); p.tap('KeyS'); p.up('Space'); p.until('stomp', () => p.s.lifted, 90); p.walk(690); p.haul('ring', () => p.s.ring); p.at('ring');
+  p.walk(810); p.tap('Digit2'); p.tap('KeyF'); p.until('curtain', () => p.s.curtain, 60); p.tick(30); p.at('curtain'); p.walk(L8.sun.x); p.tap('Digit6'); p.down('KeyF'); p.until('light', () => p.s.light, 90); p.at('light'); p.up('KeyF'); p.expect('the doors stayed shut', p.s.doors); p.tick(180); p.at('doors');
+  p.walk(L8.altar); p.at('altar'); p.tap('KeyE'); p.got(); p.tick(30); p.at('dawn');
+  p.down('KeyD'); p.until('fight', () => p.s.fight); p.up('KeyD'); p.tick(110); p.at('dark'); p.tick(170); p.at('kneeling'); p.tick(210); p.at('risen'); p.tick(105); p.at('looming'); p.tick(100); p.at('slam'); p.until('he comes', () => p.scene.fighting, 200);
+  const seen = new Set<string>(); let held = false, jump = 0, least = 5, prev = '';
+  p.until('the king', () => {
+    const s = p.scene, k = s.king, d = k.x - p.x, near = Math.abs(d); p.expect('lost to the king', p.s.fight || p.s.king); least = Math.min(least, s.hearts ?? 5);
+    if (s.mode === 'cine' && !p.s.king) { p.up('KeyF', 'Space', 'KeyA', 'KeyD'); held = false; jump = 0; if (s.raised && s.tall > 0.6 && !p.log.some((l) => l.endsWith(' enough'))) p.at('enough'); return false; }
+    if (s.mind !== prev && ['charge', 'leap', 'throw'].includes(s.mind)) seen.add(s.mind); prev = s.mind;
+    p.up('KeyA', 'KeyD');
+    // Jump what comes along the floor, slash what comes through the air, and swing big when he's spent.
+    const wave = s.waves.some((w: any) => Math.abs(w.x - p.x) < 44 && Math.sign(p.x - w.x) === w.dir), rush = s.mind === 'charge' && near < 90;
+    if ((wave || rush) && s.body.grounded && !jump) { p.down('Space'); jump = 24; } if (jump && !--jump) p.up('Space');
+    const bolt = s.bolts.all.some((q: any) => q.on && !q.mine && Math.hypot(q.x - p.x, q.y - p.y + 22) < 62);
+    if (bolt || s.lastBlow === 'none' && near < 60 && !seen.has('charge')) { s.facing = Math.sign(d) || 1; if (held) { p.up('KeyF'); held = false; } else { p.down('KeyF'); held = true; } } else if (s.mind === 'throw') { if (held) { p.up('KeyF'); held = false; } } else if (!held) { p.down('KeyF'); held = true; } else if (s.charge > 0.72) { if (near < 84) { s.facing = Math.sign(d) || 1; p.up('KeyF'); held = false; } else p.down(d > 0 ? 'KeyD' : 'KeyA'); }
+    if (!p.log.some((l) => l.endsWith(' leap')) && s.waves.length) p.at('leap');
+    return p.s.king;
+  }, 9000);
+  p.up('KeyF', 'Space', 'KeyA', 'KeyD'); p.log.push(`attacks seen: ${[...seen].join(', ')}; fewest hearts ${least}`); p.tick(20); p.at('fallen'); p.tick(420); p.at('recall'); p.tick(300); p.at('shedding'); p.until('the crown', () => p.scene.mode === 'play', 900); p.tick(30); p.at('crown');
+  const x = p.scene.crownX as number;
+  if (wear) {
+    // A tap does nothing. Neither does changing your mind.
+    p.walk(x - 4); p.tap('KeyE'); p.tick(60); p.expect('one tap put it on', !p.s.out); p.down('KeyE'); p.tick(110); p.at('tempted'); p.up('KeyE'); p.tick(90); p.expect('letting go did not stop it', !p.s.out && p.scene.wearing === 0);
+    p.down('KeyE'); p.until('wore', () => p.s.out, 260); p.up('KeyE'); p.tick(60); p.at('wore'); p.tick(330); p.at('seated'); p.tick(230); p.at('years');
+  } else { p.walk(x - 40); p.tick(400); p.at('shown how'); p.tick(150); p.walk(x - 30); p.down('KeyD'); p.tick(2); p.up('KeyD'); for (let i = 0; i < 3; i++) { p.tap('KeyF'); p.tick(24); if (i === 0) p.at('cracked'); p.tick(16); } p.expect('the crown held', p.s.end === 'broke'); p.tick(200); p.at('broke'); }
+}
+
+function drains(p: Player) {
+  p.until('splash down', () => p.scene.body.grounded); p.tick(20); p.at('landed'); p.walk(270); p.haul('ring', () => p.s.ring); p.tick(50); p.at('gate');
+  p.walk(590); p.down('KeyD'); p.until('see him', () => p.x > 602); p.up('KeyD'); p.tick(150); p.at('ghost'); p.climb([[680, 328]], 600, 700); p.expect('missed the step', p.hop({ from: 706, to: 800, top: 304 }, 660, 708));
+  p.walk(970); p.tap('KeyE'); p.tick(30); p.expect('the lock opened without the key', !p.s.lock); p.walk(820); p.at('bin'); p.tap('KeyE'); p.tick(20); p.at('rat'); p.got(); p.expect('no coat', p.scene.worn === 'jerkin');
+  p.walk(978); p.use('lock', () => p.s.lock); p.tick(60); p.climb([[1110, 268], [1180, 232], [1092, 198]], 1066, 1300); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.down('KeyD'); p.until('off', () => p.y > 226 && p.scene.body.grounded); p.up('KeyD'); p.tick(10); if (p.y > 233) p.climb([[1110, 268], [1180, 232]], 1066, 1300); p.climb([[1250, 196], [1284, 162]], 1150, 1210); p.expect('missed the way out', p.hop({ from: 1316, to: 1380, top: 144 }, 1252, 1312)); p.at('top'); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+function stairs(p: Player) {
+  p.tick(30); p.at('arrive'); p.walk(360); p.tap('KeyF'); p.until('web', () => p.s.web, 60); p.tick(40); p.at('web'); p.climb([[700, 316], [612, 282]], 640, 760); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.walk(630); p.climb([[700, 316]], 590, 640); p.climb([[770, 284], [840, 252]], 670, 732); p.tap('Digit1'); p.haul('ring', () => p.s.ring); p.tick(50); p.at('ring');
+  p.expect('missed the landing', p.hop({ from: 898, to: 920, top: 224 }, 810, 870)); p.down('KeyD'); p.until('see him', () => p.x > 970); p.up('KeyD'); p.tick(190); p.at('ghost'); p.tap('Digit2'); p.walk(1320); p.tap('KeyF'); p.until('web 2', () => p.s.web2, 60); p.tick(40); p.at('web 2'); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+function wellhouse(p: Player) {
+  p.until('climb out', () => p.scene.body.grounded); p.tick(20); p.at('arrive'); p.walk(340); p.tick(20); p.expect('fell through', !p.s.slab); p.down('Space'); p.tick(14); p.tap('KeyS'); p.up('Space'); p.until('stomp', () => p.s.slab, 90); p.tick(14); p.at('through'); p.until('land', () => p.y === 384); p.tick(20);
+  p.walk(240); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.down('KeyD'); p.until('see him', () => p.x > 530); p.until('the pool', () => p.x > 690); p.up('KeyD'); p.tick(110); p.at('pool'); p.walk(940); p.tap('KeyF'); p.until('roots', () => p.s.roots, 60); p.tick(40);
+  p.climb([[1080, 348], [1150, 314], [1220, 280], [1294, 244]], 1034, 1300); p.expect('missed the top', p.hop({ from: 1346, to: 1400, top: 208 }, 1262, 1324)); p.at('top'); p.walk(1460); p.tap('Digit1'); p.haul('ring', () => p.s.ring); p.tick(50); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+function armoury(p: Player) {
+  const hit = () => { p.tap('KeyF'); p.tick(34); };
+  p.tick(30); p.at('arrive'); p.down('KeyD'); p.until('wall', () => p.x > 318); p.up('KeyD'); p.tick(10); hit(); hit(); p.expect('the wall stood', p.s.wall); p.down('KeyD'); p.until('see him', () => p.x > 446); p.up('KeyD'); p.tick(280); p.at('ghost');
+  p.walk(770); p.tick(30); p.expect('they knelt too soon', !p.s.salute); p.walk(652); p.at('kneeler'); p.tap('KeyE'); p.got(); p.expect('no mail', p.scene.worn === 'mail'); p.walk(790); p.until('salute', () => p.s.salute, 60); p.tick(70); p.at('salute');
+  p.down('KeyD'); p.until('hall', () => p.x > 1070); p.up('KeyD'); p.climb([[1130, 190], [1196, 156]], 1060, 1180); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.down('KeyD'); p.until('second wall', () => p.x > 1404); p.up('KeyD'); p.tick(10); hit(); hit(); p.expect('the second wall stood', p.s.wall2); p.down('KeyD'); p.until('out', () => p.s.out); p.up('KeyD');
+}
+function court(p: Player) {
+  p.tick(30); p.at('arrive'); p.walk(150); p.down('KeyD'); p.tick(200); p.up('KeyD'); p.expect('got through alone', !p.s.plate); p.climb([[380, 190], [440, 156]], 330, 420); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.down('KeyA'); p.until('down', () => p.y === 224); p.up('KeyA'); p.walk(150); p.echo(1);
+  p.down('KeyD'); p.until('through', () => p.s.plate, 500); p.up('KeyD'); p.tick(20); p.at('court'); p.tap('Digit3'); p.down('KeyD'); p.until('meet', () => p.scene.mode === 'cine', 400); p.up('KeyD'); p.tick(170); p.at('he gives it up'); p.tick(160); p.at('told to stay'); p.until('fight', () => p.scene.mode === 'play', 700); p.at('fight');
+  // Doing nothing has to lose, and has to be safe.
+  p.until('beaten', () => p.scene.mode === 'out', 6000); p.until('put back', () => p.scene.mode === 'play', 200); p.expect('put back in the wrong place', p.x < 700); p.at('beaten'); p.down('KeyD'); p.until('again', () => p.scene.mode === 'cine', 300); p.up('KeyD'); p.until('second fight', () => p.scene.mode === 'play', 400);
+  let jump = 0, least = 5, shown = 0;
+  p.until('the knight', () => {
+    const s = p.scene, k = s.knight, d = k.x - p.x, near = Math.abs(d); if (s.mode !== 'play') return p.s.duel; p.expect('lost to the knight', s.mind !== 'still'); least = Math.min(least, s.hearts ?? 5);
+    p.up('KeyA', 'KeyD'); const go = (x: number) => p.down(x > p.x ? 'KeyD' : 'KeyA');
+    const wave = s.waves.some((w: any) => Math.abs(w.x - p.x) < 40 && Math.sign(p.x - w.x) === w.dir), rush = s.mind === 'thrust' && near < 100;
+    if ((wave || rush) && s.body.grounded && !jump) { p.down('Space'); jump = 24; } if (jump && !--jump) p.up('Space');
+    const mark = s.marks.find((m: any) => m.t < 0.5 && Math.abs(m.x - p.x) < 26);
+    if (mark) go(p.x + (p.x >= mark.x ? 40 : -40)); else if (s.mind === 'stuck' && !wave) { if (near > 30) go(k.x); else { s.facing = Math.sign(d) || 1; p.tap('KeyF', 1); } } else if (s.mind === 'leap') go(p.x + (d > 0 ? -60 : 60)); else if (near < 110 && s.mind !== 'thrust') go(p.x - Math.sign(d) * 40);
+    if (!shown && s.waves.length) { shown = 1; p.at('leap'); } if (shown === 1 && s.marks.length && s.marks[0].t < 0.5) { shown = 2; p.at('lightning'); }
+    return p.s.duel;
+  }, 9000);
+  p.up('KeyA', 'KeyD', 'Space', 'KeyF'); p.log.push(`fewest hearts ${least}`); p.tick(200); p.at('he kneels'); p.until('dressing', () => p.scene.worn === 'plate', 700); p.at('plate'); p.until('free', () => p.scene.mode === 'play', 200); p.tick(80); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
+}
+function highwalk(p: Player) {
+  p.tick(30); p.at('arrive'); p.down('KeyD'); p.until('fall', () => p.scene.mode === 'out', 400); p.up('KeyD'); p.until('put back', () => p.scene.mode === 'play', 200); p.expect('fell on', p.x < 580); p.at('the edge'); p.walk(490); p.tap('KeyF'); p.until('bridge', () => p.s.orb, 40); p.tick(70); p.at('bridge'); p.down('KeyD'); p.until('across', () => p.x > 730); p.until('tower', () => p.x > 970); p.up('KeyD'); p.tick(10);
+  p.climb([[1020, 188], [1084, 154]], 966, 1060); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.tap('Digit3'); p.down('KeyD'); p.until('wall', () => p.x > 1150 && p.scene.body.grounded); p.up('KeyD'); p.tick(10); for (let i = 0; i < 2; i++) { p.tap('KeyF'); p.tick(34); } p.expect('the wall stood', p.s.wall);
+  p.walk(1330); p.expect('missed the first step', p.hop({ from: 1350, to: 1410, top: 192 }, 1290, 1344)); p.expect('missed the second step', p.hop({ from: 1430, to: 1500, top: 160 }, 1356, 1424)); p.down('KeyD'); p.until('see him', () => p.x > 1510); p.up('KeyD'); p.tick(260); p.at('ghost'); p.tick(200); p.at('goodbye'); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
+}
+function gallery(p: Player) {
+  p.tick(30); p.at('arrive'); p.walk(150); p.tap('Digit6'); p.down('KeyF'); p.until('light', () => p.s.eye, 90); p.at('light'); p.up('KeyF'); p.tick(80); p.down('KeyD'); p.until('first window', () => p.x > 640); p.at('windows'); p.until('third window', () => p.x > 1060); p.at('middle'); p.until('last window', () => p.x > 1668); p.up('KeyD'); p.tick(20); p.at('last'); p.walk(1790); p.tap('KeyE'); p.tick(60); p.at('keepsake'); p.tick(60); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
+}
+function cell(p: Player) { p.tick(340); p.at('chained'); p.tick(200); p.at('tally'); p.tick(240); p.at('dark'); }
+function road(p: Player) { p.tick(40); p.at('gate'); p.down('KeyD'); p.until('first piece', () => p.x > 520); p.at('shed'); p.until('walk', () => p.x > 1240); p.at('nearly'); p.until('home', () => p.s.out, 900); p.up('KeyD'); p.tick(120); p.at('running'); p.tick(260); p.at('home'); }
+
+/** By number, as in `order.ts`. Nine is the last room again, with the other ending. */
+const RUNS: Record<number, (p: Player) => void> = { 1: oubliette, 2: gaol, 3: cistern, 4: forge, 5: library, 6: chapel, 7: keep, 8: throne, 9: (p) => throne(p, true), 11: drains, 12: stairs, 13: wellhouse, 14: armoury, 15: court, 16: highwalk, 17: gallery, 21: cell, 22: road };
+/** Where each should lead. The two endings lead to the title. */
+const NEXT = (n: number) => (n === 8 ? ROAD : n === 9 ? CELL : after(n));
 
 export async function playthrough(game: Phaser.Game, level = 1, stopAt = '') {
-  const keys = game.registry.get('levels') as string[], p = new Player(game, keys[level - 1], stopAt);
-  const now = game.scene.getScenes(true).find((s) => keys.includes(s.scene.key)) as any;
+  const places = game.registry.get('places') as { n: number; key: string }[], n = level === 9 ? 8 : level, keyOf = (k: number) => places.find((q) => q.n === k)!.key, p = new Player(game, keyOf(n), stopAt);
+  const now = game.scene.getScenes(true).find((s) => places.some((q) => q.key === s.scene.key)) as any;
+  const restore = keepSave(), rest = () => new Promise((r) => setTimeout(r, 10)), started = (k: string) => { const s = game.scene.getScene(k) as any; return s.scene.isActive() && s.mode !== 'title'; };
   game.loop.sleep();
   try {
-    p.tick(3); localStorage.removeItem('ragged-crown.save'); now.goto(level); p.tick(2);
-    for (let i = 0; i < 300 && !(p.scene.scene.isActive() && p.scene.mode !== 'title'); i++) { p.tick(); await new Promise((r) => setTimeout(r, 10)); }
-    RUNS[level - 1](p);
-    p.until('ending', () => p.menu); p.at('complete');
-  } catch (e) { if (e !== STOP) p.log.push(String(e)); } finally { if (!stopAt) game.loop.wake(); }
+    p.tick(3); localStorage.removeItem('ragged-crown.save'); now.goto(n); p.tick(2);
+    for (let i = 0; i < 300 && !started(keyOf(n)); i++) { p.tick(); await rest(); }
+    RUNS[level](p);
+    const to = NEXT(n === level ? n : level);
+    if (to) { for (let i = 0; i < 900 && !started(keyOf(to)); i++) { p.tick(); await rest(); } p.expect(`never got to ${keyOf(to)}`, started(keyOf(to))); p.expect('a menu got in the way', !p.menu); p.at(`on to ${keyOf(to)}`); } else { p.until('ending', () => p.menu, 900); p.at('fin'); }
+  } catch (e) { if (e !== STOP) p.log.push(String(e), ...(e instanceof TypeError ? [String(e.stack).split('\n').slice(1, 9).join(' < ')] : [])); } finally { restore(); if (!stopAt) game.loop.wake(); }
   return p.log;
 }

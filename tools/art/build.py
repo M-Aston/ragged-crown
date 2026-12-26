@@ -2,11 +2,12 @@
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from core import *
-import hero, tiles, props, props2, pages, fx, ui, scenes
+import hero, tiles, props, props2, props3, props4, pages, fx, ui, scenes, sky
 
-props.ALL.update(props2.ALL)
+props.ALL.update(props2.ALL); props.ALL.update(props3.ALL); props.ALL.update(props4.ALL)
 # Outfit plus whatever is in hand, as the levels need them
-SHEETS = ['prisoner', 'guard', 'jerkin_none', 'jerkin_lantern', 'studded_none', 'studded_lantern', 'mail_none', 'mail_lantern', 'mail_hammer']
+SHEETS = ['prisoner', 'guard', 'jerkin_none', 'jerkin_lantern', 'studded_none', 'studded_lantern', 'studded_hammer', 'mail_none', 'mail_lantern', 'mail_hammer', 'storm',
+          *[f'{o}_{g}' for o, n in (('runed', 3), ('plate', 4), ('aegis', 5)) for g in ('none', 'lantern', 'hammer', 'spear', 'shield')[:n]]]
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'assets')
@@ -23,9 +24,25 @@ def do_hero(tier):
     save(a, 'hero', f'{tier}.png'); save(n, 'hero', f'{tier}_n.png')
 
 
+def do_shade(name, tier, eye):
+    """The same armour, worn by something else: dark, with the light behind the visor."""
+    a, n = sheet(hero.frames(tier), 8)
+    p = np.asarray(a).copy(); v = p[..., :3].astype(float) @ (.3, .55, .15) / 255
+    rp = ramp('08060e', '140e22', '241838', '3c2860', '6a48a0', 'b48cf0')
+    out = rp[np.clip(np.floor(v ** 1.25 * 6), 0, 5).astype(int)]
+    glow = (p[..., 2].astype(int) > 190) & (p[..., 0].astype(int) < 150)  # whatever shone blue
+    out[glow] = hx(eye)
+    p[..., :3] = out
+    save(Image.fromarray(p, 'RGBA'), 'hero', f'{name}.png'); save(n, 'hero', f'{name}_n.png')
+
+
 def do_tiles(kind):
     c = tiles.build(kind)
     save(c.image(), 'tiles', f'{kind}.png'); save(c.normal(), 'tiles', f'{kind}_n.png')
+
+
+def do_sky(name):
+    save(sky.ALL[name](), 'sky', f'{name}.png')
 
 
 def do_atlas(name):
@@ -59,10 +76,15 @@ def do_atlas(name):
 
 if __name__ == '__main__':
     t = time.time()
-    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
-        jobs = [ex.submit(do_hero, k) for k in SHEETS + hero.TIERS]
-        jobs += [ex.submit(do_tiles, k) for k in ('dungeon', 'throne', 'cistern', 'forge')]
-        jobs += [ex.submit(do_atlas, j) for j in ('props', 'fx', 'ui')]
+    # `npm run art -- props keep` rebuilds only the sheets named; the default is everything.
+    only = sys.argv[1:]
+    want = lambda *names: not only or any(n in only for n in names)
+    with ProcessPoolExecutor(max(2, min(8, (os.cpu_count() or 2) // 2))) as ex:
+        jobs = [ex.submit(do_hero, k) for k in SHEETS + hero.TIERS if want(k, 'hero')]
+        jobs += [ex.submit(do_tiles, k) for k in ('dungeon', 'throne', 'cistern', 'forge', 'library', 'chapel', 'keep', 'meadow') if want(k, 'tiles')]
+        jobs += [ex.submit(do_shade, *k) for k in (('shade', 'aegis', 'e8a0ff'), ('hollow', 'dawn', 'ff7ac8'), ('empty', 'guard', 'b48cf0')) if want(k[0], 'hero')]
+        jobs += [ex.submit(do_sky, k) for k in sky.ALL if want(k, 'sky')]
+        jobs += [ex.submit(do_atlas, j) for j in ('props', 'fx', 'ui') if want(j)]
         for j in jobs:
             j.result()
     meta = dict(frame=[hero.FW, hero.FH], origin=[hero.GX, hero.GY], columns=8, tiers=hero.TIERS,

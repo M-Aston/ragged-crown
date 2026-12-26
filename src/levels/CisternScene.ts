@@ -8,6 +8,12 @@ import { Room } from './Room.ts';
 type Im = Phaser.GameObjects.Image;
 /** Stretches of open space in each row of tiles, so the water is never drawn over rock. */
 const OPEN = L.map.map((row) => { const runs: [number, number][] = []; for (let i = 0; i < row.length; i++) if (row[i] === '.') { const from = i; while (row[i] === '.') i++; runs.push([from * 16, i * 16]); } return runs; });
+/** The underside of whatever is over this stretch of the bottom floor. */
+const roof = (x: number, half: number) => {
+  let j = Math.floor(L.floor / 16) - 1; const a = Math.floor((x - half) / 16), b = Math.floor((x + half) / 16);
+  while (j >= 0) { let open = true; for (let i = a; i <= b; i++) open &&= L.map[j][i] === '.'; if (!open) break; j--; }
+  return (j + 1) * 16;
+};
 
 export class Cistern extends Room {
   private sea!: Phaser.GameObjects.Graphics; private line!: Phaser.GameObjects.Graphics;
@@ -30,12 +36,12 @@ export class Cistern extends Room {
     this.world.platforms = L.steps;
     this.plate = this.put('plate_0', L.plate, L.floor, 5, false); this.grille = this.put('gate_0', L.grille, L.floor, 8); this.tunnel = this.put('gate_0', L.tunnel, L.floor, 8);
     this.put('plinth_0', L.boots, L.floor); this.boots = this.put('boots_0', L.boots, L.floor - 15, 6);
-    this.crate = this.put('hcrate_0', L.crate.start, 0, 15); this.buoy = this.put('buoy_0', L.buoy, 0, 7);
+    this.crate = this.put('hcrate_0', L.crate.start, 0, 15).setData('loose', true); this.buoy = this.put('buoy_0', L.buoy, 0, 7).setData('loose', true);
     this.cap = this.add.image(L.cap, L.top, 'props', 'cap_0').setOrigin(0.5, 0).setDepth(11).setLighting(true);
     this.glow = this.light(L.cap, L.top - 8, 90, 0x7ceaf0, 0.8, 18); this.light(L.boots, L.floor - 34, 70, 0x9ac8ff, 1.2, 18); this.light(L.valve2.x, 480, 70, 0x6ad0c8, 0.9, 18);
     this.sea = this.add.graphics().setDepth(26); this.line = this.add.graphics().setDepth(27);
-    this.spray = this.add.particles(0, 0, 'fx', { frame: ['dot_2', 'dot_3', 'dot_4'], emitting: false, reserve: 140, maxAliveParticles: 140, lifespan: { min: 500, max: 1200 }, speedX: { min: -60, max: 60 }, speedY: { min: -420, max: -200 }, gravityY: 420, tint: [0xe4ffff, 0x94dccc, 0x4aa0a4], blendMode: 'ADD' }).setDepth(28);
-    this.bubbles = this.add.particles(0, 0, 'fx', { frame: ['dot_1', 'dot_3'], emitting: false, reserve: 40, maxAliveParticles: 40, lifespan: { min: 500, max: 1400 }, speedX: { min: -8, max: 8 }, speedY: { min: -50, max: -20 }, alpha: { start: 0.8, end: 0 }, tint: 0xbff4f0 }).setDepth(25);
+    this.spray = this.add.particles(0, 0, 'fx', { frame: ['dot_2', 'dot_3', 'dot_4'], emitting: false, reserve: 140, maxAliveParticles: 140, lifespan: { min: 500, max: 1200 }, speedX: { min: -60, max: 60 }, speedY: { min: -420, max: -200 }, gravityY: 420, tint: [0xe4ffff, 0x94dccc, 0x4aa0a4], blendMode: 'ADD', ...this.loose } as never).setDepth(28);
+    this.bubbles = this.add.particles(0, 0, 'fx', { frame: ['dot_1', 'dot_3'], emitting: false, reserve: 40, maxAliveParticles: 40, lifespan: { min: 500, max: 1400 }, speedX: { min: -8, max: 8 }, speedY: { min: -50, max: -20 }, alpha: { start: 0.8, end: 0 }, tint: 0xbff4f0, ...this.loose } as never).setDepth(25);
     this.block('grille', L.grille - 7, L.floor - 64, 14, 64);
 
     this.things = [
@@ -73,7 +79,7 @@ export class Cistern extends Room {
     if (s.water === 'high') this.body.put(320, L.top); else if (s.boots) this.body.put(150, L.ledge); else this.body.put(...LEVEL.start);
     audio.setLayer(s.boots ? 2 : 1);
   }
-  private floatCrate() { const base = L.floor - (Math.abs(this.crateX - L.plate) < 26 ? 3 : 0); this.crateY = Math.min(base, this.level + 30); // heavy, so it only just floats
+  private floatCrate() { const base = L.floor - (Math.abs(this.crateX - L.plate) < 26 ? 3 : 0); this.crateY = Math.min(base, Math.max(this.level + 30, roof(this.crateX, 15) + 35)); // heavy, so it only just floats, and it stops at the ceiling
     return this.crateY >= base; }
 
   protected look() { return { x: this.body.x, y: this.flooding ? this.body.y - 60 : this.body.y - 30 }; }
@@ -95,7 +101,7 @@ export class Cistern extends Room {
       this.time.delayedCall(350, () => this.raise(this.grille, 'grille')); if (this.hooked?.id === 'crate') this.release();
     } else if (e === 'boots') {
       this.boots.setVisible(false); audio.play('clang'); this.puff(this.body.x, this.body.y - 18); audio.setLayer(2);
-      this.claim(2, 'Anchor Boots', 'Hold S in water to sink. Press S in the air to stomp.');
+      this.don();
     } else if (e === 'flood') {
       this.hold = 0.1; audio.play('boom'); audio.play('flood'); this.trauma.add(0.9); this.hud.flash(0.35); this.flash(L.cap, L.top - 20, 4, 0x7ceaf0);
       this.cap.setVisible(false); this.chips.explode(26, L.cap, L.top); this.spray.explode(50, L.cap, L.top); this.flooding = true; this.body.vy = -330; this.body.grounded = false; this.body.y -= 2;
@@ -135,7 +141,7 @@ export class Cistern extends Room {
   protected frame() {
     const t = this.clock, y = this.level, wave = (x: number) => Math.round(y + Math.sin(x * 0.05 + t * 1.6) * 1.2 + Math.sin(x * 0.13 - t * 2.3) * 0.8);
     this.crate.setPosition(Math.round(this.crateX), Math.round(this.crateY + (this.landed ? 0 : Math.sin(t * 1.7) * 1.4)));
-    this.buoy.setPosition(L.buoy, Math.round(Math.min(L.floor, y + 10 + Math.sin(t * 1.5) * 1.3)));
+    this.buoy.setPosition(L.buoy, Math.round(Math.min(L.floor, Math.max(roof(L.buoy, 9) + 21, y + 10 + Math.sin(t * 1.5) * 1.3))));
     const turn = (im: Im, left: number) => im.setFrame(`valve_${left > 0 ? Math.floor(left * 14) % 4 : 0}`); turn(this.wheel1, this.spin1); turn(this.wheel2, this.spin2);
     this.glow.intensity = this.flooding ? 2.6 : 0.8 + 0.2 * Math.sin(t * 2);
     const sea = this.sea.clear(), g = this.line.clear(), first = Math.max(0, Math.floor(y / 16));

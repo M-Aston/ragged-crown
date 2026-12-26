@@ -1,4 +1,5 @@
 /** Player preferences and saves. Both survive a reload, and both fail quietly if storage is blocked. */
+import { rank } from '../levels/order.ts';
 import type { State } from '../puzzles/machine.ts';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,9 +16,9 @@ export const onSettings = (fn: () => void) => { listeners.push(fn); };
 export function saveSettings() { write('ragged-crown.settings', settings); listeners.forEach((f) => f()); }
 
 export interface Save { state: State; seconds: number; hints: number }
-interface Progress { current: number; reached: number; levels: Record<number, Save | undefined> }
+interface Progress { current: number; reached: number; levels: Record<number, Save | undefined>; keeps: number[] }
 const SAVE = 'ragged-crown.save';
-const progress = (): Progress => read(SAVE, { current: 1, reached: 1, levels: {} });
+const progress = (): Progress => read(SAVE, { current: 1, reached: 1, levels: {}, keeps: [] });
 
 export const reached = () => { const p = progress(); return { current: p.current, reached: p.reached }; };
 export function loadSave(level: number): Save | null {
@@ -26,5 +27,10 @@ export function loadSave(level: number): Save | null {
 }
 export function writeSave(level: number, s: Save) { const p = progress(); write(SAVE, { ...p, current: level, levels: { ...p.levels, [level]: s } }); }
 export function clearSave(level: number) { const p = progress(); write(SAVE, { ...p, levels: { ...p.levels, [level]: undefined } }); }
-export function unlock(level: number) { const p = progress(); write(SAVE, { ...p, current: level, reached: Math.max(p.reached, level) }); }
+/** Remembers getting this far. Endings don't count: carrying on afterwards goes back to the choice. */
+export function unlock(level: number) { if (rank(level) < 0) return; const p = progress(); write(SAVE, { ...p, current: level, reached: rank(level) > rank(p.reached) ? level : p.reached }); }
+/** The small things somebody left lying about. They belong to the whole castle, not to one room. */
+export const keeps = () => progress().keeps;
+export function keep(n: number) { const p = progress(); if (!p.keeps.includes(n)) write(SAVE, { ...p, keeps: [...p.keeps, n] }); }
+export const played = () => Object.values(progress().levels).reduce((t, l) => t + (Number(l?.seconds) || 0), 0);
 export function wipe() { try { localStorage.removeItem(SAVE); } catch { /* private mode */ } }

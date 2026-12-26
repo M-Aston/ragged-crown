@@ -33,7 +33,7 @@ def slot():
 def icons():
     out = []
     h = (4, 20)
-    for i in range(8):
+    for i in range(9):
         big = Canvas(48, 48)
         if i == 0:
             for k in range(6):
@@ -68,6 +68,12 @@ def icons():
             big.part(big.cap(f(12, -4), f(12, 4), 1.4), G); big.line(f(15, 0), f(24, 0), R['cyan'][3])
         elif i == 6:
             hero.shield(big, (16, 18), None)
+        elif i == 8:
+            f = lambda d, s: add((12, 24), rot(d, s, -45))
+            big.part(big.poly([f(3, -1.2), f(16, -1.2), f(16, 1.6), f(3, 1.6)], 1.4) | big.poly([f(8, -2.2), f(12, -2.2), f(12, 2.4), f(8, 2.4)], 1.6), ST, bias=.6, gloss=True)
+            big.part(big.cap(f(13, 1), f(13, 5), 1.1) | big.cap(f(16, 1), f(16, 4.4), 1.1), ST, bias=.4)
+            s = big.ell((12, 24), 5, 5); s.m &= ~big.ell((12, 24), 2.5, 2.5).m
+            big.part(s, G, bias=.5, gloss=True)
         else:
             f = lambda d, s: add((9, 27), rot(d, s, -45))
             big.part(big.cap(f(-2, 0), f(4, 0), 1.3), R['red'])

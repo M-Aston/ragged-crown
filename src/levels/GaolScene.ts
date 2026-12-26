@@ -11,7 +11,7 @@ const F = L.floor, CHASE = 100;
 
 export class Gaol extends Room {
   private guard!: Guard; private rat!: Rat;
-  private gate!: Im; private lever!: Im; private pegs!: Im; private lantern!: Im; private web!: Im; private ink!: Im; private portcullis!: Im; private bar!: Im; private bell!: Im; private orders!: Im;
+  private gate!: Im; private lever!: Im; private lantern!: Im; private web!: Im; private ink!: Im; private portcullis!: Im; private bar!: Im; private bell!: Im; private orders!: Im;
   private lamps: { im: Im; light: Phaser.GameObjects.Light; glow: Phaser.GameObjects.PointLight }[] = [];
   private table!: Flicker; private planks: Im[] = []; private ropes!: Phaser.GameObjects.Graphics;
   private mutter = 3;
@@ -22,7 +22,7 @@ export class Gaol extends Room {
     Object.assign(this, { mutter: 3, lamps: [], planks: [] });
     const s = () => this.s;
     this.put('web_0', 47, 60); this.put('bed_0', 72, F, 6); this.put('bucket_0', 140, F); this.torchAt(120, 134, 2);
-    this.gate = this.put('gate_0', L.gate, F, 8); this.lever = this.put('lever_0', L.lever, F); this.pegs = this.put('pegs_0', L.pegs, 164);
+    this.gate = this.put('gate_0', L.gate, F, 8); this.lever = this.put('lever_0', L.lever, F); this.put('pegs_0', L.pegs, 164);
     this.bell = this.add.image(L.bell, 84, 'props', 'bell_0').setOrigin(0.5, 0).setDepth(5).setLighting(true);
     this.add.graphics().setDepth(4).fillStyle(0x3a4052).fillRect(L.bell, 32, 1, 52).fillRect(L.bell, 108, 1, 22);
     this.put('pullcord_0', L.bell, 142); this.put('supper_0', L.sign, 128);
@@ -75,7 +75,7 @@ export class Gaol extends Room {
     const s = this.s;
     if (s.gate) this.setGate(this.gate, 'gate', 1); this.lever.setFrame(s.gate ? 'lever_1' : 'lever_0');
     if (s.supper) this.guard.sprite.setVisible(false);
-    if (s.lantern) { this.lantern.setVisible(false); this.table.base = 0; this.pegs.setFrame('pegs_1'); }
+    if (s.lantern) { this.lantern.setVisible(false); this.table.base = 0; }
     if (s.web) { this.web.setVisible(false); this.unblock('web'); }
     this.ink.setAlpha(0); this.showLamps();
     if (s.portcullis) { this.setGate(this.portcullis, 'portcullis', 1); this.guard.sprite.setVisible(false); this.guard.x = 0; }
@@ -116,9 +116,9 @@ export class Gaol extends Room {
       audio.play('clink'); const l = this.lantern;
       this.tweens.add({ targets: l, y: this.body.y - 20, x: this.body.x, duration: 260, ease: 'Quad.easeIn' });
       this.time.delayedCall(280, () => {
-        l.setVisible(false); this.table.base = 0; this.pegs.setFrame('pegs_1'); audio.play('fire'); this.trauma.add(0.35); this.hud.flash(0.35); this.embers.explode(50, this.body.x, this.body.y - 24); this.puff(this.body.x, this.body.y - 18);
+        l.setVisible(false); this.table.base = 0; audio.play('fire'); this.trauma.add(0.35); this.hud.flash(0.35); this.embers.explode(50, this.body.x, this.body.y - 24); this.puff(this.body.x, this.body.y - 18);
         this.chain.stow(); audio.setLayer(1);
-        this.claim(1, 'Warden\'s Lantern', 'Lights lamps. Burns webs and rope. You took his coat, too.');
+        this.gain();
       });
     } else if (e === 'web') {
       audio.play('burn'); this.trauma.add(0.3); this.flash(L.web.x, 170, 4, 0xff8a30);
@@ -134,7 +134,7 @@ export class Gaol extends Room {
       if (g.x > L.bridge.from) { g.pose = 'fall'; g.vx = 0; this.sayFrom('Aaah!', () => [g.x, Math.min(g.y, 262) - 48]); this.time.delayedCall(700, () => { audio.play('splash'); g.sprite.setVisible(false); }); } else { audio.play('guard'); this.time.delayedCall(700, () => this.sayFrom('Get back here!', () => [g.x, F - 48])); }
     } else if (e === 'bar') {
       audio.play('crate'); this.trauma.add(0.3); this.tweens.add({ targets: this.bar, y: F, angle: -8, duration: 240, ease: 'Quad.easeIn', onComplete: () => audio.play('barrel') });
-    } else if (e === 'level:complete') { audio.play('clunk'); this.finish(800); }
+    } else if (e === 'level:complete') { audio.play('clunk'); this.finish(700, { walk: 1 }); }
   }
 
   protected tick(awake: boolean) {

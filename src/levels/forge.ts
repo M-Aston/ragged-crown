@@ -40,7 +40,8 @@ export const PUZZLE: Puzzle = {
     { on: 'burn:bar', when: { w0: 3, hot: false, key: false }, set: { hot: true }, emit: ['hot'] },
     { on: 'cooled:bar', when: { hot: true }, set: { hot: false }, emit: ['cold'] },
     ...hits,
-    { on: 'pull:bar', when: { hot: true, key: false }, set: { k0: 3, k1: 3, k2: 3 }, emit: ['straight'] },
+    // One blow too many and the bar snaps. There are more, so it starts again by itself.
+    ...KEY.map((h, i): Rule => ({ on: '*', when: { key: false, [`k${i}`]: { lt: h } }, set: { k0: 3, k1: 3, k2: 3, hot: false }, emit: ['snapped'] })),
     { on: '*', when: { k0: KEY[0], k1: KEY[1], k2: KEY[2], key: false }, set: { key: true, hot: false }, emit: ['key', 'save'] },
     { on: 'open:lock', when: { key: true, gate: false }, set: { gate: true }, emit: ['gate', 'save'] },
     { on: 'hit:boiler', when: { gate: true, boiler: false }, set: { boiler: true }, emit: ['boom'] },
@@ -54,7 +55,7 @@ export const PUZZLE: Puzzle = {
     { when: { hammer: false }, focus: [336, 190], lines: ['The slag\'s gone soft!', 'It won\'t stay soft for long.', 'Pull the hammer out with the chain.'] },
     { when: { w0: { lt: 3 } }, focus: [448, 180], lines: ['That wall is full of cracks.', 'You\'ve got a hammer.', 'Hit the cracked wall three times.'] },
     { when: { key: false, plan: false }, focus: [560, 145], lines: ['There\'s a drawing on the wall.', 'It\'s the key for the gate.', 'Look at the drawing next to the anvil.'] },
-    { when: { key: false }, focus: [620, 190], lines: ['There\'s an iron bar on the anvil.', 'Heat it with the lantern, then shape it with the hammer. Pulling it with the chain straightens it.', 'Hit the left part twice and the right part once. Leave the middle.'] },
+    { when: { key: false }, focus: [620, 190], lines: ['There\'s an iron bar on the anvil.', 'Heat it with the lantern, then shape it with the hammer. Hit it in the wrong place and it snaps, but there are plenty more bars.', 'Hit the left part twice and the right part once. Leave the middle.'] },
     { when: { gate: false }, focus: [716, 170], lines: ['You\'ve got the key.', 'The lock\'s on the right.', 'Press E at the lock.'] },
     { when: { boiler: false }, focus: [832, 170], lines: ['Steam is holding the next gate shut.', 'No boiler, no steam.', 'Hit the boiler with the hammer, then run right.'] },
     { when: { out: false }, focus: [1264, 180], lines: ['Run!', 'Break the walls in your way.', 'Keep going right and hit each wall twice.'] },
@@ -63,8 +64,9 @@ export const PUZZLE: Puzzle = {
 
 export const LEVEL: LevelDef = {
   n: 4, key: 'Forge', name: 'The Under-Forge', tiles: 'forge', map: LAYOUT.map, ambient: 0x4a3038, start: [104, FLOOR], puzzle: PUZZLE,
-  gear: (s) => (s.hammer ? ['chain', 'lantern', 'hammer'] : ['chain', 'lantern']), outfit: (s) => (s.hammer ? 'mail' : 'studded'),
-  sheets: ['studded_none', 'studded_lantern', 'mail_none', 'mail_lantern', 'mail_hammer'], boots: () => true,
+  gear: (s) => (s.hammer ? ['chain', 'lantern', 'hammer'] : ['chain', 'lantern']), outfit: () => 'studded',
+  sheets: ['studded_none', 'studded_lantern', 'studded_hammer'], boots: () => true,
+  carry: (s) => (s.key && !s.gate ? 8 : undefined),
   journal: [
     { when: (s) => !!s.plan, page: 'left', entry: { sketch: 'sk_key', scale: 2, alt: 'A key: a ring, then a thin part, a thick part and a middling one' } },
     { when: (s) => !!s.plan, page: 'left', entry: { text: 'The gate key. Thin, thick, middling.' } },

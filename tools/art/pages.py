@@ -1,7 +1,7 @@
 """Paper, books and ink: the art behind the page overlay. Each function returns one image."""
 import random
 from core import *
-import props, props2
+import props, props2, props3
 from scipy.ndimage import gaussian_filter, zoom
 
 LIN = ramp('6e5a48', '9c8360', 'c2a97c', 'd9c598', 'e8d9b0', 'f3e8c8')
@@ -108,4 +108,22 @@ def sk_crate():
     return c
 
 
-ALL = dict(parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate)
+def sk_pair():
+    """Two hands, two levers."""
+    c = Canvas(52, 34)
+    for x, g in ((6, 'moon'), (36, 'crown')):
+        props3.glyph(c, g, x, 2, INKB, INKB)
+        c.line((x + 4, 14), (x + 4, 26), INKB); c.line((x, 27), (x + 8, 27), INKB); c.line((x + 2, 14), (x + 6, 14), INKB)
+    for x in range(19, 34, 3):
+        c.px(x, 20, INKB)
+    return c
+
+
+def sk_hymn():
+    c = Canvas(64, 22)
+    for i, k in enumerate(props3.HYMN):
+        props3.tinybell(c, 9 + i * 15, 16, k, INKB)
+    return c
+
+
+ALL = dict(sk_pair=sk_pair, sk_hymn=sk_hymn, parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate)

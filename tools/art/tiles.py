@@ -73,7 +73,10 @@ def edges(kind):
             c.px(x + a, 5, INK)
             if trim is not None:
                 c.px(x + a, 0, tuple(trim[4 if a % 8 < 5 else 3])); c.px(x + a, 1, tuple(trim[2]))
-            elif kind != 'forge' and rnd.random() < (.75 if i in (1, 3) else .12):
+            elif kind == 'meadow':
+                for d in range(rnd.randrange(3, 8)):
+                    c.px(x + a, d, tuple(R['moss'][4 if d == 0 else 3 if d < 3 else 2]))
+            elif kind not in ('forge', 'library', 'keep') and rnd.random() < (.75 if i in (1, 3) else .12):
                 for d in range(rnd.randrange(1, 7 if i == 3 else 4)):
                     c.px(x + a, d, tuple(R['moss'][3 if d == 0 else 2 if d < 3 else 1]))
         if trim is None and i != 3:
@@ -88,7 +91,8 @@ def edges(kind):
     return c
 
 
-TOP = dict(dungeon=R['stone'], cistern=ramp('10222a', '1c3a42', '2c545a', '447474', '649690', '8cb8a8'), forge=ramp('1a1016', '2e1c20', '46302e', '62463e', '80604e', 'a07e62'))
+TOP = dict(dungeon=R['stone'], cistern=ramp('10222a', '1c3a42', '2c545a', '447474', '649690', '8cb8a8'), forge=ramp('1a1016', '2e1c20', '46302e', '62463e', '80604e', 'a07e62'),
+           library=ramp('1c1218', '38222a', '563630', '7a4e3a', '9e6e48', 'c4965e'), meadow=ramp('1a1a18', '2a2a22', '45402e', '66583a', '8a7850', 'a89468'), chapel=ramp('161a2c', '283048', '3e4a66', '5a6a88', '8494ae', 'b0bed0'), keep=ramp('2a2840', '46466a', '6e7298', 'a4aac4', 'd8dcea', 'ffffff'))
 
 
 def build(kind):
@@ -101,6 +105,18 @@ def build(kind):
     elif kind == 'forge':
         bg = bricks(ramp('130c14', '1e131a', '2c1c22', '3c282a', '4c3632'), 8, (12, 16, 20), 21, hx('0e0910'), 1.6, .8, .2)
         fg = bricks(TOP[kind][:5], 16, (16, 24, 24), 14, INK, 2.6, .5, .3)
+    elif kind == 'library':
+        bg = bricks(ramp('120b12', '1c1218', '2a1a20', '3a2628', '4c3430'), 32, (16, 16), 4, hx('0c070c'), 3, .4)
+        fg = bricks(TOP[kind][:5], 16, (32, 32), 14, INK, 2.4, .4, .1)
+    elif kind == 'chapel':
+        bg = bricks(ramp('0c1020', '12182c', '1a2239', '26304a', '34405c'), 16, (16, 24, 24), 13, hx('090c18'), 1.8, .5, .1)
+        fg = bricks(TOP[kind][:5], 16, (24, 24, 32), 6, INK, 2.8, .4, .2, .08)
+    elif kind == 'keep':
+        bg = bricks(ramp('1a1a30', '24243e', '30324e', '424666', '585e82'), 32, (32, 32), 5, hx('141428'), 2.4, .3)
+        fg = bricks(TOP[kind][:5], 16, (32, 32), 9, INK, 2.6, .3)
+    elif kind == 'meadow':
+        bg = bricks(ramp('1a1a30', '24243e', '30324e', '424666', '585e82'), 16, (16, 24), 5, hx('141428'), 2.4, .3)
+        fg = bricks(ramp('1a1418', '2c2222', '43332c', '5c4636', '785e44'), 16, (16, 16, 32), 9, hx('2c2222'), 5, .5, .3)
     else:
         bg = bricks(ramp('150f26', '1e1736', '2a2148', '382d5c', '483c70'), 16, (16, 16, 32), 8, hx('0f0a1c'), 2, .4)
         fg = bricks(R['mail'], 16, (32, 32), 9, INK, 2.6, .3)

@@ -55,7 +55,7 @@ export const PUZZLE: Puzzle = {
 
 export const LEVEL: LevelDef = {
   n: 2, key: 'Gaol', name: 'Gaol Row', tiles: 'dungeon', map: LAYOUT.map, ambient: 0x2c3052, start: [96, FLOOR], puzzle: PUZZLE,
-  gear: (s) => (s.lantern ? ['chain', 'lantern'] : ['chain']), outfit: (s) => (s.lantern ? 'jerkin' : 'prisoner'), sheets: ['prisoner', 'jerkin_none', 'jerkin_lantern', 'guard'],
+  gear: (s) => (s.lantern ? ['chain', 'lantern'] : ['chain']), outfit: () => 'jerkin', sheets: ['jerkin_none', 'jerkin_lantern', 'guard'],
   journal: [
     { when: (s) => !!s.rota, page: 'left', entry: { sketch: 'sk_rota', scale: 1.5, alt: 'Cell one lit, cell two crossed out, cell three lit, cell four lit' } },
     { when: (s) => !!s.rota, page: 'left', entry: { text: 'On the guards\' board. Only shows in lantern light.' } },

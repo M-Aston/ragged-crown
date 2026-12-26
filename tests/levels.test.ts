@@ -1,10 +1,19 @@
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Body, solidsOf, type World } from '../src/entities/body.ts';
+import { trace } from '../src/entities/beam.ts';
+import * as chapel from '../src/levels/chapel.ts';
 import * as cistern from '../src/levels/cistern.ts';
 import * as forge from '../src/levels/forge.ts';
 import * as gaol from '../src/levels/gaol.ts';
+import { sheetOf } from '../src/levels/gear.ts';
+import * as keep from '../src/levels/keep.ts';
+import * as library from '../src/levels/library.ts';
 import * as oubliette from '../src/levels/oubliette.ts';
+import { after, ORDER } from '../src/levels/order.ts';
+import { DUEL, PASSAGES } from '../src/levels/passages.ts';
+import * as throne from '../src/levels/throne.ts';
 import { apply, matches, type Puzzle, type State } from '../src/puzzles/machine.ts';
 
 const id = (s: State) => JSON.stringify(s);
@@ -25,7 +34,7 @@ function explore(p: Puzzle, skip: (event: string, s: State) => boolean = () => f
 }
 const wins = (p: Puzzle, skip?: Parameters<typeof explore>[1]) => [...explore(p, skip).seen.values()].filter((s) => matches(s, p.goal));
 
-for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge })) {
+for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge, library, chapel, keep, throne, ...Object.fromEntries(PASSAGES.map((p) => [p.name, { PUZZLE: p.puzzle, LEVEL: p }])) })) {
   const { seen, from } = explore(PUZZLE);
   test(`${name}: the exit can be reached from every one of ${seen.size} states`, () => {
     const ok = new Set([...seen].filter(([, s]) => matches(s, PUZZLE.goal)).map(([k]) => k)), todo = [...ok];
@@ -37,7 +46,7 @@ for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cister
     for (const s of seen.values()) {
       if (!matches(s, PUZZLE.goal)) assert.ok(PUZZLE.hints.some((h) => matches(s, h.when)), id(s));
       const o = LEVEL.outfit(s);
-      for (const g of LEVEL.gear(s)) assert.ok(LEVEL.sheets.includes(o === 'prisoner' ? o : `${o}_${g === 'chain' ? 'none' : g}`), `${o} with ${g}`);
+      for (const g of LEVEL.gear(s)) assert.ok(LEVEL.sheets.includes(sheetOf(o, g)), `${o} with ${g}`);
     }
   });
   test(`${name}: the map is a clean rectangle and the hero starts on the ground`, () => {
@@ -75,4 +84,107 @@ test('cistern: each water level reaches its own ledge and not the next one', () 
   assert.ok(leap(water.low) > ledge + 10, 'low water must not reach the middle ledge');
   assert.ok(leap(water.mid) < ledge - 10 && leap(water.mid) > top + 40);
   assert.ok(leap(water.high) < top - 10);
+});
+
+/** Fails if any of these steps can be left out. */
+const needs = (p: Puzzle, ...events: string[]) => { for (const e of events) assert.equal(wins(p, (x) => x === e).length, 0, e); };
+test('levels 5 to 8: nothing that matters can be skipped', () => {
+  needs(library.PUZZLE, 'burn:web', 'hit:case', 'use:moon', 'use:crown', 'hold:a', 'hold:b', 'hold:c');
+  needs(chapel.PUZZLE, 'take:spear', 'zap:orb1', 'zap:orb2', 'ring:0', 'ring:1', 'ring:2', 'ring:3', 'zap:h0', 'zap:h1');
+  needs(keep.PUZZLE, 'burn:cloth', 'turn:a', 'turn:b', 'turn:c', 'take:shield', 'light:gate1', 'parry');
+  needs(throne.PUZZLE, 'burn:clasp', 'hit:clasp', 'zap:0', 'zap:1', 'stomp', 'pull:ring', 'burn:curtain', 'light:eye', 'take:dawn', 'fallen');
+});
+
+test('throne: both endings can be reached, whichever seal is broken first', () => {
+  assert.deepEqual(new Set(wins(throne.PUZZLE).map((s) => s.end)), new Set(['broke', 'wore']));
+  const first = [...explore(throne.PUZZLE).seen.values()].filter((s) => throne.SEALS.filter((k) => s[k]).length === 1);
+  for (const k of throne.SEALS) assert.ok(first.some((s) => s[k]), k);
+});
+
+/** Where the first sunbeam ends up for a given set of mirrors. */
+const sunbeam = (a: number, b: number, c: number) => trace(keep.LAYOUT.sun[0], 33, Math.PI / 2, {
+  mirrors: keep.LAYOUT.mirrors.map((m, i) => ({ x: m.x, y: m.y, half: 17, angle: ([a, b, c][i] * Math.PI) / 4 })),
+  targets: Object.entries(keep.LAYOUT.eyes).map(([id, p]) => ({ id, ...p, r: 12 })), solids: solidsOf(keep.LAYOUT.map),
+}).hit;
+test('keep: only one arrangement of the mirrors lights the case, and it is the one the rules expect', () => {
+  const right: string[] = [];
+  for (let i = 0; i < 64; i++) { const m = [i & 3, (i >> 2) & 3, i >> 4]; if (sunbeam(m[0], m[1], m[2]) === 'case') right.push(m.join()); }
+  assert.deepEqual(right, [[keep.LIE.a, keep.LIE.b, keep.LIE.c].join()]);
+  const { a, b, c } = keep.PUZZLE.initial as Record<string, number>;
+  assert.notEqual(sunbeam(a, b, c), 'case');
+});
+
+/** From a shield held at this height, can light reach the crystal? */
+const glare = (map: string[], x: number, to: { x: number; y: number }) => { const y = 200; return trace(x, y, Math.atan2(to.y - y, to.x - x), { targets: [{ id: 'eye', ...to, r: 12 }], solids: solidsOf(map) }).hit; };
+test('keep and throne: every crystal can be seen from somewhere in the light', () => {
+  for (const x of [170, 220, 280]) assert.equal(glare(keep.LAYOUT.map, x, keep.LAYOUT.eyes.gate1), 'eye', `from ${x}`);
+  assert.equal(glare(keep.LAYOUT.map, keep.LAYOUT.sun[1], keep.LAYOUT.eyes.gate2), 'eye');
+  assert.equal(glare(throne.LAYOUT.map, throne.LAYOUT.sun.x, throne.LAYOUT.eye), 'eye');
+});
+
+test('beam: bounces off a shield and stops at a wall', () => {
+  const r = trace(50, 0, Math.PI / 2, { shields: [{ x: 50, y: 60, r: 10, out: 0 }], solids: [{ x: 100, y: 0, w: 10, h: 100 }] });
+  assert.equal(r.hit, null); assert.deepEqual(r.points.map(([x, y]) => [Math.round(x), Math.round(y)]), [[50, 0], [50, 60], [100, 60]]);
+});
+
+const RUN = 112;
+test('library and chapel: the gaps really do need an echo or a suit of armour', () => {
+  const L = library.LAYOUT, C = chapel.LAYOUT, T = throne.LAYOUT, SPARK = 90, ARC = 125;
+  assert.ok((L.door1 - L.plate - 14) / RUN > 1.5, 'the first door shuts before you get there');
+  const x = Object.fromEntries(L.levers); assert.ok((x.crown - x.moon - 40) / RUN > 1.2, 'the levers are too far apart');
+  assert.ok(C.stand - (C.gate2 - 13) > SPARK, 'the spear must not reach past the gate'); assert.ok(C.stand - C.suit.to < ARC && C.stand - C.suit.start > ARC);
+  assert.ok(C.orb2 - C.stand < ARC && C.orb2 - C.suit.to > ARC);
+  assert.ok((T.orbs[1] - T.orbs[0] - 2 * SPARK) / RUN > 1.1, 'the two balls lose their charge first');
+});
+
+/** Can someone standing at `from` land on `to`? */
+const hop = (map: string[], from: { from: number; to: number; top: number }, to: { from: number; to: number; top: number }) => {
+  for (let x0 = from.from + 6; x0 <= from.to - 6; x0 += 4) for (const dir of [-1, 0, 1]) for (const late of [0, 8, 16]) {
+    const b = new Body(x0, from.top), w: World = { solids: solidsOf(map), platforms: [from, to], water: null, heavy: false };
+    for (let i = 0; i < 70; i++) { b.step({ dir: i >= late ? dir : 0, jump: i === 1, jumpHeld: true, down: false }, w); if (i > 5 && b.grounded && Math.abs(b.y - to.top) < 1) return true; }
+  }
+  return false;
+};
+test('every ledge in the library and the steeple can be jumped to from the one before', () => {
+  const { map, steps, landing, floor, gate3 } = chapel.LAYOUT;
+  const up = (y: number) => ({ from: 1508, to: 1836, top: y }), route = [{ from: gate3 + 10, to: 1836, top: floor }, ...steps.slice(0, 4), up(496), ...steps.slice(4, 8), up(320), ...steps.slice(8), landing];
+  route.slice(1).forEach((p, i) => assert.ok(hop(map, route[i], p), `steeple: ${route[i].top} to ${p.top}`));
+  const L = library.LAYOUT, top = (i: number) => ({ from: L.steps[i].x - 42, to: L.steps[i].x + 42, top: L.steps[i].top });
+  const climb = [{ from: 980, to: 1400, top: L.floor }, top(0), top(1), top(2), { from: 1456, to: 1560, top: L.ledge }];
+  climb.slice(1).forEach((p, i) => assert.ok(hop(L.map, climb[i], p), `library: step ${i + 1}`));
+  assert.ok(!hop(L.map, climb[0], top(1)) && !hop(L.map, top(0), top(2)) && !hop(L.map, top(1), climb[4]), 'no step can be missed out');
+});
+
+test('every sprite sheet a level asks for has been drawn', () => {
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES]) for (const s of l.sheets) assert.ok(existsSync(new URL(`../public/assets/hero/${s}.png`, import.meta.url)), s);
+});
+
+test('the castle joins up: what you walk out wearing and holding is what you walk in with', () => {
+  const all = [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES];
+  assert.deepEqual([...ORDER].sort((a, b) => a - b), all.map((l) => l.n).sort((a, b) => a - b));
+  for (const n of ORDER) {
+    const here = all.find((l) => l.n === n)!, next = all.find((l) => l.n === after(n)); if (!next) continue;
+    const end = wins(here.puzzle)[0], first = next.puzzle.initial;
+    assert.equal(here.outfit(end), next.outfit(first), `clothes from ${here.name} to ${next.name}`); assert.deepEqual(here.gear(end), next.gear(first), `gear from ${here.name} to ${next.name}`); assert.equal(!!here.boots?.(end), !!next.boots?.(first), `boots into ${next.name}`);
+  }
+});
+
+for (const p of PASSAGES) {
+  const base = solidsOf(p.map), floorAt = (x: number, y: number) => base.some((s) => x > s.x && x < s.x + s.w && s.y === y) || p.ledges.some(([lx, top]) => top === y && Math.abs(lx - x) < 32) || (p.parts.some((q) => q.kind === 'slab' && q.y === y && Math.abs(q.x - x) <= 24)) || (!!p.pit && x > p.pit.from && x < p.pit.to);
+  const inside = (x: number, y: number) => base.some((s) => x + 6 > s.x && x - 6 < s.x + s.w && y - 1 > s.y && y - 34 < s.y + s.h);
+  test(`${p.name}: everything stands on a floor, and nothing can be skipped`, () => {
+    for (const q of p.parts) { assert.ok(floorAt(...q.back) && !inside(...q.back), `back from ${q.id}`); if (!['ring', 'eye'].includes(q.kind)) assert.ok(floorAt(q.x, q.y), q.id); if (q.gate) { assert.ok(floorAt(...q.gate), `gate of ${q.id}`); assert.ok(base.some((s) => q.gate![0] > s.x && q.gate![0] < s.x + s.w && s.y < q.gate![1] - 64 && s.y + s.h >= q.gate![1] - 64), `nothing above the gate of ${q.id}`); } }
+    for (const [x, y] of [...p.torches.map(([x, y]) => [x, y - 10]), ...p.parts.filter((q) => q.kind === 'ring').map((q) => [q.x, q.y])]) assert.ok(!base.some((s) => x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h), `buried at ${x},${y}`);
+    for (const [x, y] of [...p.candles, ...p.kneel, p.keepsake, [p.exit.x, p.exit.y] as [number, number], ...p.ghosts.flatMap((g) => g.cast.map((c): [number, number] => [c.x, c.y]))]) assert.ok(floorAt(x, y), `in the air at ${x},${y}`);
+    for (const [f, x, y] of p.decor) if (/^(bed|crate|barrel|kingstat|table|column|armstand|rack|bookcase|suit|chest|skeleton|tree|grave|gargoyle|chair|pew|well|bucket|heap|stonehead)_/.test(f)) assert.ok(floorAt(x, y) || floorAt(x, y - 1), `${f} floats at ${x},${y}`);
+    needs(p.puzzle, ...p.parts.map((q) => `do:${q.id}`));
+  });
+}
+test('passages: rings are out of reach by hand and in reach of the chain; plates are too far from their gates to run it; the crystal can be lit', () => {
+  for (const p of PASSAGES) for (const q of p.parts) {
+    if (q.kind === 'ring') { const tops = [...solidsOf(p.map).filter((s) => q.x > s.x && q.x < s.x + s.w).map((s) => s.y), ...p.ledges.filter(([x]) => Math.abs(x - q.x) < 60).map(([, y]) => y)].filter((y) => y > q.y), up = Math.min(...tops) - 26 - q.y; assert.ok(up > 30 && up < 90, `${p.name} ring is ${up} up`); }
+    if (q.kind === 'plate') assert.ok((q.gate![0] - q.x - 24) / RUN > 1.5);
+    if (q.kind === 'eye') assert.equal(glare(p.map, p.sun![0], q), 'eye');
+  }
+  assert.ok(DUEL.right - DUEL.left > 600);
 });

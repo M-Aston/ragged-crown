@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { audio } from '../core/audio.ts';
 import { STEP } from '../entities/body.ts';
 import { Bucket, Rat } from '../entities/critters.ts';
-import type { Tip } from '../ui/overlay.ts';
+import { ART, type Tip } from '../ui/overlay.ts';
 import { ANSWER, LAYOUT as L, LEVEL, type Glyph } from './oubliette.ts';
-import { Room } from './Room.ts';
+import { Room, type LevelDef } from './Room.ts';
 
 const FRAME: Record<Glyph, number> = { crow: 0, moon: 2, key: 4, crown: 6 };
 /** Shutter frames from shut to nearly open, and where the hook has got to in each. */
@@ -13,16 +13,16 @@ const WALLS: [number, number] = [38, 442];
 type Im = Phaser.GameObjects.Image;
 
 export class Oubliette extends Room {
-  private rat!: Rat; private bucket!: Bucket;
-  private shutter!: Im; private ring!: Im; private lid!: Im; private skeleton!: Im; private skull!: Im; private tally!: Im; private web!: Im; private drop!: Im;
-  private beam!: Phaser.GameObjects.Graphics; private motes!: Phaser.GameObjects.Particles.ParticleEmitter; private straw!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private stones = {} as Record<Glyph, Im>;
-  private lamp!: Record<'moon' | 'pool' | 'shaft', Phaser.GameObjects.Light>;
-  private torch!: { light: Phaser.GameObjects.Light; base: number };
-  private moon = 0; private gutter = 0; private armed = true; private slumped = false; private popping = false; private ajar = 0; private lidDir = 0;
+  protected rat!: Rat; private bucket!: Bucket;
+  protected shutter!: Im; private ring!: Im; private lid!: Im; private skeleton!: Im; private skull!: Im; private tally!: Im; private web!: Im; private drop!: Im;
+  protected beam!: Phaser.GameObjects.Graphics; protected motes!: Phaser.GameObjects.Particles.ParticleEmitter; private straw!: Phaser.GameObjects.Particles.ParticleEmitter;
+  protected stones = {} as Record<Glyph, Im>;
+  protected lamp!: Record<'moon' | 'pool' | 'shaft', Phaser.GameObjects.Light>;
+  protected torch!: { light: Phaser.GameObjects.Light; base: number };
+  protected moon = 0; private gutter = 0; private armed = true; private slumped = false; private popping = false; private ajar = 0; private lidDir = 0;
   private dripY = 34; private dripV = 0; private dripWait = 1;
 
-  constructor() { super(LEVEL); }
+  constructor(def: LevelDef = LEVEL) { super(def); }
 
   protected build() {
     Object.assign(this, { moon: 0, gutter: 0, armed: true, slumped: false, popping: false, ajar: 0, lidDir: 0, dripY: 34, dripV: 0, dripWait: 1 });
@@ -93,7 +93,7 @@ export class Oubliette extends Room {
         act: () => { this.playAct('reach'); if (Math.abs(x - this.body.x) > 2) this.facing = Math.sign(x - this.body.x); this.time.delayedCall(110, () => this.machine.send(`press:${g}`)); },
       })),
       { id: 'note', x: L.skeleton, y: L.floor - 40, live: () => true, act: () => { this.halt(); this.ui.note(['Crow wakes,', 'moon sets,', 'key turns,', 'crown falls.'], 'Do not let him put it on again.', () => { this.go(); this.machine.send('read:note'); }); } },
-      { id: 'door', x: L.door, y: L.floor - 68, live: () => true, act: () => { this.halt(); this.ui.peek('/assets/level1/peek.png', 'A guardroom. A guard sits at a table, under a lantern on a high hook.', () => this.go()); } },
+      { id: 'door', x: L.door, y: L.floor - 68, live: () => true, act: () => { this.halt(); this.ui.peek(`${ART}level1/peek.png`, 'A guardroom. A guard sits at a table, under a lantern on a high hook.', () => this.go()); } },
     ];
   }
 
@@ -144,7 +144,7 @@ export class Oubliette extends Room {
       audio.play('tear'); this.hold = 0.12; this.trauma.add(0.85); this.hud.flash(0.45); this.flash(a[0], a[1], 4);
       this.ring.setFrame('ring_3'); this.chips.explode(16, a[0], a[1] - 6); this.dust.explode(40, a[0], a[1] - 4);
       this.chain.tearFree(420, -160); this.body.vx = 170; this.stun = 0.45; audio.setLayer(1); this.rat.startle();
-      this.time.delayedCall(1100, () => this.claim(0, 'Broken Chain', 'Throw it at hooks, then pull.'));
+      this.time.delayedCall(1100, () => this.gain());
     } else if (e === 'shutter:open') {
       audio.play('shutter'); this.trauma.add(0.4); this.hud.flash(0.3); this.shutter.setFrame('window_1').setLighting(false);
       this.dust.explode(26, L.window.x, L.window.y - 24); this.motes.start(); audio.setLayer(2);

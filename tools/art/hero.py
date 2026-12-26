@@ -7,7 +7,7 @@ from core import *
 
 FW, FH, GX, GY = 112, 80, 46, 72
 TIERS = ['rags', 'jerkin', 'studded', 'mail', 'runed', 'plate', 'aegis', 'dawn']
-ANIMS = [('idle', 6), ('run', 8), ('jump', 4), ('pull', 6), ('attack', 8), ('reach', 4), ('rise', 6)]
+ANIMS = [('idle', 6), ('run', 8), ('jump', 4), ('pull', 6), ('attack', 8), ('reach', 4), ('rise', 6), ('kneel', 4)]
 
 H = R['hair']; S = R['skin']; M = R['mail']; ST = R['steel']; G = R['gold']; D = R['dawn']
 RD = R['red']; CY = R['cyan']
@@ -102,6 +102,21 @@ HEADS = {
         '..qrssttItts..',
         '...qrrsssss...',
     ],
+    'storm': [
+        '.....z....z.....',
+        '....yz....zy....',
+        '....yr....ry....',
+        '...yrsttttsry...',
+        '...rsttuuttsr...',
+        '..rsttuvuuttsr..',
+        '..rsttuuuuttss..',
+        '..GHHIIIJJIIHG..',
+        '..rss##zz##zz...',
+        '..rsst##tt##r...',
+        '..qrsttttttr....',
+        '..qrrstttts.....',
+        '...qrrssss......',
+    ],
     'dawn': [
         '......J...J...J.',
         '..J...JJ.JKJ.JJ.',
@@ -167,6 +182,11 @@ def pose(anim, i, n, style='swing'):
         p.update(hip=(lerp(-5, 0, k), lerp(-4, -15, k)), lean=[-6, -2, 26, 24, 8, 0][i], fn=(lerp(6, 4, k), -2),
                  ff=(lerp(4, -4, k), -2), hn=(lerp(8, 4, k), lerp(8, 10, k)), hf=(lerp(9, -3, k), lerp(8, 10, k)),
                  hd=[(2, 2.5), (1, 1), (0, 0), (0, 0), (0, 0), (0, 0)][i])
+    elif anim == 'kneel':
+        # Down on one knee, head bowed. The last frame holds.
+        k = [.25, .7, .95, 1][i]
+        p.update(hip=(lerp(0, -1, k), lerp(-15, -8.4, k)), lean=lerp(0, 13, k), fn=(lerp(4, 7, k), -2), ff=(lerp(-4, -8, k), lerp(-2, -1.4, k)), tf=lerp(0, 55, k),
+                 hn=(lerp(4, 9, k), lerp(10, 5.5, k)), hf=(lerp(-3, 4, k), lerp(10, 8.5, k)), hd=(1.6 * k, 2.6 * k), wa=lerp(60, -86, k), wind=.05)
     elif anim == 'attack':
         if style == 'thrust':
             hx_ = [0, -5, -7, 8, 12, 11, 6, 2][i]
@@ -272,15 +292,17 @@ OUT = {
     'aegis':   dict(head='greathelm', torso='steel', sleeve='mail', legs='steel', boots='steel', weapon=None, arm='steel'),
     'dawn':    dict(head='dawn', torso='dawn', sleeve='mail', legs='dawn', boots='dawn', weapon=w_sword, arm='dawn'),
 }
+OUT['storm'] = dict(head='storm', torso='steel', sleeve='mail', legs='steel', boots='steel', weapon=w_spear, arm='steel')
 OUT['guard'] = dict(head='sallet', torso='mail', sleeve='mail', legs='dkleather', boots='leather', weapon=None, arm='mail')
 # What an outfit is holding, for sheets named like 'jerkin_lantern' or 'mail_none'
-HELD = {'none': None, 'lantern': w_lantern, 'hammer': w_hammer}
-CAPE = {'runed': ('blue', 16), 'aegis': ('red', 23), 'dawn': ('red', 27)}
-STYLE = {'plate': 'thrust', 'runed': 'thrust', 'jerkin': 'thrust'}
+HELD = {'none': None, 'lantern': w_lantern, 'hammer': w_hammer, 'spear': w_spear, 'shield': None, 'sword': w_sword}
+CAPE = {'storm': ('blue', 27), 'runed': ('blue', 16), 'aegis': ('red', 23), 'dawn': ('red', 27)}
+STYLE = {'storm': 'thrust', 'plate': 'thrust', 'runed': 'thrust', 'jerkin': 'thrust'}
 
 
 # Long weapons are carried, not dragged: (idle angle, running angle)
-REST = {'mail': (-118, -128), 'plate': (-82, -24), 'dawn': (-74, -152)}
+REST = {'hammer': (-118, -128), 'spear': (-82, -24), 'sword': (-74, -152)}
+OWN = {'mail': 'hammer', 'plate': 'spear', 'storm': 'spear', 'dawn': 'sword'}
 
 
 def draw(tier, anim, i, n, armed=True):
@@ -290,20 +312,23 @@ def draw(tier, anim, i, n, armed=True):
     o = OUT[tier] if armed else dict(OUT[tier], weapon=None)
     if held:
         o = dict(o, weapon=HELD[held])
-    p = pose(anim, i, n, 'swing' if held in ('none', 'hammer') else 'thrust' if held else STYLE.get(tier, 'swing'))
-    heavy = tier in REST and o['weapon'] is not None and held != 'lantern'
+    p = pose(anim, i, n, 'swing' if held in ('none', 'hammer', 'sword') else 'thrust' if held else STYLE.get(tier, 'swing'))
+    kind = held or OWN.get(tier)
+    heavy = kind in REST and o['weapon'] is not None
     if heavy and anim in ('idle', 'run', 'jump'):
         sw = math.sin(p['ph'] * math.tau)
-        p['wa'] = REST[tier][0 if anim == 'idle' else 1] + sw * (1.5 if anim == 'idle' else 4)
-        if tier in ('mail', 'dawn'):
+        p['wa'] = REST[kind][0 if anim == 'idle' else 1] + sw * (1.5 if anim == 'idle' else 4)
+        if kind in ('hammer', 'sword'):
             p['hn'] = (5 + sw * (0 if anim == 'idle' else 1), 3.5)
-        if tier in ('plate', 'dawn') and anim == 'idle':
+        if kind in ('spear', 'sword') and anim == 'idle':
             p['hn'] = (11, 4 + sw * .4)
-            p['hf'] = (6.5, 7 + sw * .4) if tier == 'dawn' else p['hf']
+            p['hf'] = (6.5, 7 + sw * .4) if kind == 'sword' else p['hf']
+    if heavy and anim == 'kneel' and kind == 'spear':
+        p['wa'], p['hn'] = -88, (10, 1)
     if heavy and anim == 'attack':
         p['wa'] = min(p['wa'], 17)  # long weapons stop at the floor
     c = Canvas(FW, FH)
-    lv = 3 if tier == 'guard' else TIERS.index(tier)
+    lv = {'guard': 3, 'storm': 5}.get(tier) or TIERS.index(tier)
     hip = (GX + p['hip'][0], GY + p['hip'][1])
     sh = add(hip, rot(0, -11.5, p['lean']))
     shn, shf = add(sh, (-2.2, 0.8)), add(sh, (2.6, 0.2))
@@ -462,7 +487,7 @@ def draw(tier, anim, i, n, armed=True):
     head()
     weapon()
     arm(shn, en, hn, False)
-    if tier == 'aegis':
+    if held == 'shield' or (tier == 'aegis' and not held):
         shield(c, hn, p)
     c.hand = (round(hn[0] - GX, 1), round(hn[1] - GY, 1))
     return c
