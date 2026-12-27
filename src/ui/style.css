@@ -59,6 +59,14 @@ button.on::before { opacity: 1; }
 .title.fin { left: 8cqw; }
 .modal.clear:has(.fin) { background: radial-gradient(ellipse 46% 60% at 20% 30%, #07060d90 10%, #07060d00 100%); }
 
+/* Full screen, top left, with the hearts after it. Above the menus, so it's there on the title too. */
+.full { position: absolute; z-index: 1; left: calc(var(--p) * 14); top: calc(var(--p) * 18); translate: -50% -50%; width: max(24px, calc(var(--p) * 17)); height: max(24px, calc(var(--p) * 17)); min-height: 0; padding: 0; display: grid; place-items: center; pointer-events: auto; opacity: 0.6; transition: opacity 0.15s; }
+.full::before { content: none; }
+.full svg { width: calc(var(--p) * 10); height: calc(var(--p) * 10); }
+.full path { fill: #f2e9c8; stroke: #0b0812; stroke-width: 2; paint-order: stroke; }
+.full:hover { opacity: 1; } .full:hover path { fill: #ffe98a; }
+.full.quiet { visibility: hidden; }
+
 .title { position: absolute; left: 36cqw; top: 13cqh; display: flex; flex-direction: column; gap: 1em; align-items: flex-start; }
 .title h1 { font: 400 calc(var(--p) * 58)/0.78 'Jacquard 24', serif; color: #f4bf3c; text-shadow: 0 calc(var(--p) * 2) 0 #4a2218, 0 calc(var(--p) * 3) 0 #0b0812; }
 

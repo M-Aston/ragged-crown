@@ -36,6 +36,7 @@ export class Overlay {
   readonly root = el('div', { id: 'overlay' });
   private tipsEl = el('div');
   private speech = el('div', { className: 'speech' });
+  private full = el('button', { type: 'button', className: 'full', tabIndex: -1 });
   private gripEl = el('div', { className: 'grip' }); private gripId = '';
   private at: (() => Spot) | null = null;
   private timer = 0;
@@ -47,6 +48,7 @@ export class Overlay {
   constructor(stage: HTMLElement, private input: Input) {
     this.speech.setAttribute('role', 'status');
     this.root.append(this.gripEl, this.tipsEl, this.speech);
+    if (document.fullscreenEnabled) this.addFull();
     stage.append(this.root);
     addEventListener('keydown', (e) => {
       if (!this.modal) return;
@@ -54,6 +56,27 @@ export class Overlay {
       if (dir) { e.preventDefault(); if (!e.repeat || dir !== 'ok') this.nav(dir as 'up'); } else if (e.code === 'Tab') { e.preventDefault(); if (this.modal.querySelector('.book')) this.back?.(); else this.move(e.shiftKey ? -1 : 1); }
     });
   }
+
+  /** The button in the corner that fills the whole screen, and puts it back. */
+  private addFull() {
+    const b = this.full, draw = () => {
+      const on = !!document.fullscreenElement, d = on ? 'M2 0h2v4H0V2h2zM7 0h2v2h2v2H7zM0 7h4v4H2V9H0zM7 7h4v2H9v2H7z' : 'M0 0h4v2H2v2H0zM7 0h4v4H9V2H7zM0 7h2v2h2v2H0zM9 7h2v4H7V9h2z';
+      b.innerHTML = `<svg viewBox="-1 -1 13 13" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+      b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+    };
+    b.addEventListener('pointerdown', (e) => e.preventDefault()); // a menu's marker stays where it was
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', async () => {
+      if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { return; }
+      // Esc pauses the game. Where the browser allows it, a tap still does that in full screen, and holding it leaves.
+      await (navigator as Navigator & { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape']).catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', draw);
+    draw(); this.root.append(b);
+  }
+  /** Out of the way while a scene plays. */
+  quiet(on: boolean) { this.full.classList.toggle('quiet', on); }
 
   useAtlas(name: string, data: { frames: Frames; meta: { size: { w: number; h: number } } }) {
     this.atlases[name] = { frames: data.frames, ...data.meta.size };

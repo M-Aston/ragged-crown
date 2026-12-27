@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '../core/pixelScale.ts';
 import { settings } from '../core/settings.ts';
+import type { Overlay } from './overlay.ts';
 
 /** Icons only; words live in the overlay. A separate scene, so shake and bloom never touch it. */
 export class Hud extends Phaser.Scene {
@@ -17,10 +18,11 @@ export class Hud extends Phaser.Scene {
   private life = -1; private foe = ''; private pocket: Phaser.GameObjects.Container | null = null; private crest!: Phaser.GameObjects.Image;
 
   constructor() { super('Hud'); }
+  private get ui() { return this.registry.get('ui') as Overlay | undefined; }
 
   create() {
     this.slots = []; this.shown = ''; this.quiet = false; this.life = -1; this.foe = ''; this.pocket = null;
-    this.hearts = Array.from({ length: 5 }, (_, i) => this.add.image(18 + i * 18, 18, 'ui', 'heart_0').setVisible(false)); this.bar = this.add.graphics(); this.crest = this.add.image(VIEW_W / 2, 13, 'props', 'crown_0').setVisible(false);
+    this.hearts = Array.from({ length: 5 }, (_, i) => this.add.image((document.fullscreenEnabled ? 34 : 18) + i * 18, 18, 'ui', 'heart_0').setVisible(false)); this.bar = this.add.graphics(); this.crest = this.add.image(VIEW_W / 2, 13, 'props', 'crown_0').setVisible(false);
     this.book = this.add.image(VIEW_W - 20, 20, 'ui', 'journal_0').setVisible(false); this.dot = this.add.graphics().fillStyle(0x0b0812).fillRect(VIEW_W - 14, 6, 7, 7).fillStyle(0xffd34a).fillRect(VIEW_W - 13, 7, 5, 5).fillStyle(0xfff6c8).fillRect(VIEW_W - 13, 7, 2, 2).setVisible(false);
     this.white = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0xfff2d8).setOrigin(0).setAlpha(0);
     this.strips = [0, 1].map((i) => this.add.rectangle(0, i ? VIEW_H : 0, VIEW_W, 24, 0x07060d).setOrigin(0, i).setScale(1, 0).setDepth(-1));
@@ -31,7 +33,7 @@ export class Hud extends Phaser.Scene {
   bars(on: boolean) {
     if (!this.strips.length) return;
     this.tweens.killTweensOf(this.strips); this.tweens.add({ targets: this.strips, scaleY: on ? 1 : 0, duration: 320, ease: 'Sine.easeOut' });
-    this.quiet = on; this.slots.forEach((s) => s.setVisible(!on)); this.pocket?.setVisible(!on); this.book.setAlpha(on ? 0 : 1); this.dot.setAlpha(on ? 0 : 1);
+    this.quiet = on; this.slots.forEach((s) => s.setVisible(!on)); this.pocket?.setVisible(!on); this.book.setAlpha(on ? 0 : 1); this.dot.setAlpha(on ? 0 : 1); this.ui?.quiet(on);
   }
   private quiet = false;
   /** Icons in the order they were found, with the one in hand picked out. */
