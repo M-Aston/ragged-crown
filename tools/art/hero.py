@@ -305,7 +305,7 @@ REST = {'hammer': (-118, -128), 'spear': (-82, -24), 'sword': (-74, -152)}
 OWN = {'mail': 'hammer', 'plate': 'spear', 'storm': 'spear', 'dawn': 'sword'}
 
 
-def draw(tier, anim, i, n, armed=True):
+def draw(tier, anim, i, n, armed=True, tweak=None):
     if tier == 'prisoner':  # rags without the painted chain; the game simulates that one
         tier, armed = 'rags', False
     tier, _, held = tier.partition('_')
@@ -327,6 +327,8 @@ def draw(tier, anim, i, n, armed=True):
         p['wa'], p['hn'] = -88, (10, 1)
     if heavy and anim == 'attack':
         p['wa'] = min(p['wa'], 17)  # long weapons stop at the floor
+    if tweak:
+        p = tweak(p)
     c = Canvas(FW, FH)
     lv = {'guard': 3, 'storm': 5}.get(tier) or TIERS.index(tier)
     hip = (GX + p['hip'][0], GY + p['hip'][1])
@@ -490,6 +492,7 @@ def draw(tier, anim, i, n, armed=True):
     if held == 'shield' or (tier == 'aegis' and not held):
         shield(c, hn, p)
     c.hand = (round(hn[0] - GX, 1), round(hn[1] - GY, 1))
+    c.near, c.far, c.p = hn, hf, p  # for soldiers.py to put things in
     return c
 
 

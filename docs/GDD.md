@@ -8,7 +8,7 @@
 |---|---|
 | Genre | Puzzle platformer / escape room with light combat |
 | Platform | Desktop web browser (keyboard and mouse, gamepad). Touch is out of scope for v1 |
-| Length | 8 main rooms joined by 7 passages, about 3 to 4 hours on a first run (target, to be playtested) |
+| Length | 8 main rooms joined by 8 passages, about 3 to 4 hours on a first run (target, to be playtested) |
 | Session | No level screens. You walk from place to place, with an autosave after every solved step |
 | Tone | Rustic medieval that turns into high fantasy as you climb. Dry humour, never grim |
 | Tech | Phaser 4.3, TypeScript, Vite |
@@ -167,7 +167,7 @@ Hints cost nothing. "Hold H" only shows after 50 seconds without progress and 7 
 
 ## 8. The rest of the castle
 
-The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *Well House*, Under-Forge, *Armoury*, Sealed Library, *Rain Court*, Storm Chapel, *High Walk*, Mirror Keep, *Long Gallery*, Throne. The seven in italics are passages. You always leave one place and enter the next wearing and holding the same things.
+The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *Well House*, Under-Forge, *Armoury*, Sealed Library, *Rain Court*, Storm Chapel, *High Walk*, *Castle Wall*, Mirror Keep, *Long Gallery*, Throne. The eight in italics are passages. You always leave one place and enter the next wearing and holding the same things.
 
 ### The passages (built)
 
@@ -179,6 +179,7 @@ The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *We
 | **The Armoury** | Smash through walls, take the mail | A knight still kneeling. The suits salute once you have it on |
 | **The Rain Court** | Leave an echo on a plate, then fight the Storm Knight | He gives the knight the plate and tells them to let nobody through |
 | **The High Walk** | Drop a bridge with lightning, over the burnt town | The last goodbye |
+| **The Castle Wall** | Get past archers and footmen, burn the flag that keeps them standing, push the Captain back along the wall, then pull him up | The people inside the armour, going home |
 | **The Long Gallery** | Light a crystal with the shield, then just walk | The whole story in six windows |
 
 

@@ -203,6 +203,23 @@ class Sound {
     don: () => { [147, 220, 294].forEach((f, i) => this.tone(f, 1.6, { type: 'triangle', vol: 0.09, at: i * 0.07, attack: 0.3, wet: 0.6 })); for (let i = 0; i < 4; i++) { this.metal(420 + i * 90, 0.2, 0.05, 0.15 + i * 0.17, 0.2); this.noise(0.08, 1600, 600, { vol: 0.07, at: 0.15 + i * 0.17 }); } },
     gain: () => { [294, 440, 587].forEach((f, i) => this.tone(f, 1.5, { type: 'triangle', vol: 0.09, at: i * 0.08, attack: 0.01, wet: 0.7 })); },
     heart: () => { this.tone(62, 0.16, { vol: 0.5, slide: 40 }); this.tone(56, 0.18, { vol: 0.36, slide: 36, at: 0.2 }); },
+    // The people on the wall. Steel coming out, a bow bending, a string let go, an arrow in stone, and a suit of armour with nobody in it hitting the floor.
+    unsheathe: () => { this.noise(0.34, 2600, 6200, { vol: 0.1, filter: 'bandpass', q: 5, attack: 0.06, wet: 0.25 }); this.tone(1320, 0.4, { vol: 0.028, slide: 1980, attack: 0.08, wet: 0.5 }); },
+    string: () => { for (let i = 0; i < 5; i++) this.noise(0.05, 500 + i * 90, 380 + i * 90, { vol: 0.09, filter: 'bandpass', q: 7, at: i * 0.13 }); this.tone(150, 0.8, { type: 'sawtooth', vol: 0.014, slide: 310, attack: 0.3 }); },
+    loose: () => { this.tone(196, 0.16, { type: 'triangle', vol: 0.2, slide: 120 }); this.noise(0.2, 1800, 4200, { vol: 0.09, filter: 'bandpass', q: 2 }); },
+    thunk: () => { this.wood(260, 0.12); this.noise(0.06, 3000, 900, { vol: 0.1 }); },
+    clatter: () => { for (let i = 0; i < 6; i++) this.metal(rnd(260, 620), 0.22, 0.06, i * rnd(0.05, 0.08), 0.2); this.noise(0.2, 700, 160, { vol: 0.2 }); },
+    lift: () => { this.noise(0.5, 400, 1500, { vol: 0.13, filter: 'bandpass', q: 1, attack: 0.2 }); [110, 164.8].forEach((f) => this.tone(f, 0.9, { type: 'sawtooth', vol: 0.03, attack: 0.15, wet: 0.6 })); },
+    freed: () => { [294, 440, 587, 740].forEach((f, i) => this.tone(f, 1.9, { type: 'triangle', vol: 0.07, at: i * 0.11, attack: 0.02, wet: 0.8 })); this.noise(0.9, 2200, 5200, { vol: 0.03, filter: 'bandpass', q: 2, attack: 0.3, wet: 0.9 }); },
+    horn: () => { [98, 146.8, 147.6].forEach((f) => this.tone(f, 1.3, { type: 'sawtooth', vol: 0.05, attack: 0.12, wet: 0.7 })); this.tone(196, 1.1, { type: 'triangle', vol: 0.05, attack: 0.16, wet: 0.7 }); },
+    // The Captain's five warnings: steel, a grunt behind a shield, boots, a pole dragged round, a flag cracking overhead.
+    warn: (n) => [
+      () => { this.noise(0.4, 1900, 3800, { vol: 0.12, filter: 'bandpass', q: 5, attack: 0.08, wet: 0.2 }); this.tone(990, 0.45, { vol: 0.03, slide: 1480, attack: 0.08 }); },
+      () => { this.tone(92, 0.4, { type: 'sawtooth', vol: 0.09, slide: 66, attack: 0.05 }); this.metal(240, 0.25, 0.08); },
+      () => { for (let i = 0; i < 4; i++) { this.tone(74, 0.14, { vol: 0.42, slide: 40, at: i * 0.18 }); this.noise(0.06, 900, 300, { vol: 0.14, at: i * 0.18 }); } this.tone(65, 0.8, { type: 'sawtooth', vol: 0.05, slide: 124, attack: 0.3 }); },
+      () => { this.noise(0.6, 380, 900, { vol: 0.2, filter: 'bandpass', q: 3, attack: 0.1 }); this.tone(220, 0.55, { type: 'triangle', vol: 0.05, slide: 146 }); },
+      () => { for (let i = 0; i < 3; i++) this.noise(0.07, 2400, 700, { vol: 0.17, at: i * 0.16, wet: 0.3 }); [73.4, 77.8].forEach((f) => this.tone(f, 0.8, { type: 'sawtooth', vol: 0.05, slide: f * 1.5, attack: 0.3, wet: 0.4 })); },
+    ][n]?.(),
     kneel: () => { this.metal(rnd(210, 260), 0.35, 0.06); this.noise(0.1, 500, 160, { vol: 0.16 }); },
     giggle: () => { [880, 1047, 988, 1175].forEach((f, i) => this.tone(f * rnd(0.98, 1.02), 0.12, { vol: 0.022, slide: f * 1.12, at: i * 0.11, attack: 0.02, wet: 0.9 })); },
     birds: () => { for (let i = 0; i < 5; i++) this.tone(rnd(2100, 3200), 0.09, { vol: 0.018, slide: rnd(2400, 3900), at: i * rnd(0.09, 0.16), attack: 0.01, wet: 0.5 }); },

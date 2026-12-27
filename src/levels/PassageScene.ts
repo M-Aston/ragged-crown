@@ -33,7 +33,7 @@ export class PassageRoom extends Room {
     for (const [x, y] of p.ledges) { this.add.image(x, y, 'props', 'beamledge_0').setOrigin(0.5, 0).setDepth(6).setLighting(true); this.world.platforms.push({ from: x - 32, to: x + 32, top: y }); }
     this.put('arch_1', p.exit.x, p.exit.y, 4);
     for (const q of p.parts) this.fit(q);
-    this.keepsakeAt(p.which, ...p.keepsake);
+    if (p.keepsake) this.keepsakeAt(p.which!, ...p.keepsake);
     if (p.sun) { this.put('slit_0', p.sun[0], p.sun[1] + 10, 4, false); this.rays = new Rays(this); }
     p.windows?.forEach((w, i) => { const im = this.put(`saga_${i + 6}`, w.x, w.y, 3, false); this.panes.push({ im, light: this.light(w.x, w.y - 50, 170, [0xb48cf0, 0xffe08a, 0xf06050, 0xc090f0, 0xffe0a0, 0x8ab0ff][i], 0, 34), on: false }); });
     if (p.pool) {

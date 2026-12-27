@@ -209,6 +209,22 @@ def sk_sword():
     return Ink(100, 34).add(props4.reforge()[0].image().crop((0, 14, 96, 34)), 50, 30)
 
 
+def sk_captain():
+    import soldiers
+    k = Ink(104, 122).ground(118).add(soldiers.standard()[0], 80, 118)
+    return k.add(soldiers.one('captain', 'idle', 0, 6), 40, 118)
+
+
+def sk_head():
+    import props4
+    return Ink(60, 50).ground(46).add(props4.stonehead()[0], 30, 46)
+
+
+def sk_empty():
+    import soldiers
+    return Ink(104, 52).ground(48).add(soldiers.one('footman', 'rise', 0, 6), 24, 48).add(man('jerkin_none', 'run', 2), 74, 48)
+
+
 def icon(px):
     """The crown on a dark stone, for browser tabs, home screens and the taskbar."""
     w = 32
@@ -225,4 +241,4 @@ def icon(px):
 
 
 ALL = dict(sk_pair=sk_pair, sk_hymn=sk_hymn, parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate,
-           sk_coat=sk_coat, sk_child=sk_child, sk_pool=sk_pool, sk_kneel=sk_kneel, sk_storm=sk_storm, sk_goodbye=sk_goodbye, sk_crown=sk_crown, sk_twin=sk_twin, sk_sword=sk_sword)
+           sk_coat=sk_coat, sk_child=sk_child, sk_pool=sk_pool, sk_kneel=sk_kneel, sk_storm=sk_storm, sk_goodbye=sk_goodbye, sk_crown=sk_crown, sk_twin=sk_twin, sk_sword=sk_sword, sk_captain=sk_captain, sk_head=sk_head, sk_empty=sk_empty)

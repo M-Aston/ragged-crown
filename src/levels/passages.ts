@@ -21,7 +21,7 @@ export interface Ghost { at: number; cast: { sheet: string; x: number; y: number
 export interface Passage extends LevelDef {
   parts: Part[]; exit: { x: number; y: number }; enter: 'walk' | 'drop' | 'rise';
   /** Small wooden ledges: the middle of each, and its top. */
-  ledges: At[]; keepsake: At; which: number;
+  ledges: At[]; /** Where one of the small things is, and which. */ keepsake?: At; which?: number;
   decor: [frame: string, x: number, y: number, depth?: number][]; torches: At[]; candles: At[]; glows: [x: number, y: number, r: number, color: number, k: number][];
   ghosts: Ghost[]; /** Empty suits that go down on one knee as you come by. */ kneel: At[];
   windows?: { x: number; y: number }[]; sun?: At; pool?: { from: number; to: number; y: number }; pit?: { from: number; to: number; back: At }; rain?: [number, number]; ash?: [number, number];

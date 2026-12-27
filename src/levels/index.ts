@@ -10,6 +10,7 @@ import { Oubliette } from './OublietteScene.ts';
 import { Armoury, Drains, Gallery, HighWalk, Stairs, WellHouse } from './PassageScene.ts';
 import { Road } from './RoadScene.ts';
 import { Throne } from './ThroneScene.ts';
+import { Wall } from './WallScene.ts';
 
 /** From the bottom of the castle to the top, then the two ways it can end. The same order as `order.ts`. */
-export const LEVELS = [Oubliette, Drains, Gaol, Stairs, Cistern, WellHouse, Forge, Armoury, Library, Court, Chapel, HighWalk, Keep, Gallery, Throne, Cell, Road];
+export const LEVELS = [Oubliette, Drains, Gaol, Stairs, Cistern, WellHouse, Forge, Armoury, Library, Court, Chapel, HighWalk, Wall, Keep, Gallery, Throne, Cell, Road];

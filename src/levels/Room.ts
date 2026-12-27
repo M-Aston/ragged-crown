@@ -605,6 +605,8 @@ export abstract class Room extends Phaser.Scene {
     this.echoes.push(new Echo(this, tape)); audio.play('echo'); this.taught.add('echoed'); this.trauma.add(0.18); this.flash(tape.x[0], tape.y[0] - 20, 2.4, 0x7ceaf0); this.puff(tape.x[0], tape.y[0] - 18);
   }
   protected record(run: () => void) { this.tape?.events.push({ at: this.tape.n, run }); }
+  /** Somebody hit it. It goes out. */
+  protected lose(e: Echo) { this.echoes = this.echoes.filter((q) => q !== e); this.fade(e); audio.play('vanish'); }
   private fade(e: Echo) { this.puff(e.x, e.y - 18); e.sprite.destroy(); }
   protected dismiss(quiet = false) { this.echoes.forEach((e) => (quiet ? e.sprite.destroy() : this.fade(e))); this.echoes = []; if (!quiet) audio.play('vanish'); }
 

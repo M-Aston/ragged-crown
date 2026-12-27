@@ -14,6 +14,7 @@ import * as oubliette from '../src/levels/oubliette.ts';
 import { after, ORDER } from '../src/levels/order.ts';
 import { DUEL, PASSAGES } from '../src/levels/passages.ts';
 import * as throne from '../src/levels/throne.ts';
+import { CAPTAIN, FLOOR, WALL } from '../src/levels/wall.ts';
 import { apply, matches, type Puzzle, type State } from '../src/puzzles/machine.ts';
 
 const id = (s: State) => JSON.stringify(s);
@@ -34,7 +35,7 @@ function explore(p: Puzzle, skip: (event: string, s: State) => boolean = () => f
 }
 const wins = (p: Puzzle, skip?: Parameters<typeof explore>[1]) => [...explore(p, skip).seen.values()].filter((s) => matches(s, p.goal));
 
-for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge, library, chapel, keep, throne, ...Object.fromEntries(PASSAGES.map((p) => [p.name, { PUZZLE: p.puzzle, LEVEL: p }])) })) {
+for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge, library, chapel, keep, throne, ...Object.fromEntries([...PASSAGES, WALL].map((p) => [p.name, { PUZZLE: p.puzzle, LEVEL: p }])) })) {
   const { seen, from } = explore(PUZZLE);
   test(`${name}: the exit can be reached from every one of ${seen.size} states`, () => {
     const ok = new Set([...seen].filter(([, s]) => matches(s, PUZZLE.goal)).map(([k]) => k)), todo = [...ok];
@@ -156,11 +157,11 @@ test('every ledge in the library and the steeple can be jumped to from the one b
 });
 
 test('every sprite sheet a level asks for has been drawn', () => {
-  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES]) for (const s of l.sheets) assert.ok(existsSync(new URL(`../public/assets/hero/${s}.png`, import.meta.url)), s);
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL]) for (const s of l.sheets) assert.ok(existsSync(new URL(`../public/assets/hero/${s}.png`, import.meta.url)), s);
 });
 
 test('the castle joins up: what you walk out wearing and holding is what you walk in with', () => {
-  const all = [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES];
+  const all = [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL];
   assert.deepEqual([...ORDER].sort((a, b) => a - b), all.map((l) => l.n).sort((a, b) => a - b));
   for (const n of ORDER) {
     const here = all.find((l) => l.n === n)!, next = all.find((l) => l.n === after(n)); if (!next) continue;
@@ -175,7 +176,7 @@ for (const p of PASSAGES) {
   test(`${p.name}: everything stands on a floor, and nothing can be skipped`, () => {
     for (const q of p.parts) { assert.ok(floorAt(...q.back) && !inside(...q.back), `back from ${q.id}`); if (!['ring', 'eye'].includes(q.kind)) assert.ok(floorAt(q.x, q.y), q.id); if (q.gate) { assert.ok(floorAt(...q.gate), `gate of ${q.id}`); assert.ok(base.some((s) => q.gate![0] > s.x && q.gate![0] < s.x + s.w && s.y < q.gate![1] - 64 && s.y + s.h >= q.gate![1] - 64), `nothing above the gate of ${q.id}`); } }
     for (const [x, y] of [...p.torches.map(([x, y]) => [x, y - 10]), ...p.parts.filter((q) => q.kind === 'ring').map((q) => [q.x, q.y])]) assert.ok(!base.some((s) => x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h), `buried at ${x},${y}`);
-    for (const [x, y] of [...p.candles, ...p.kneel, p.keepsake, [p.exit.x, p.exit.y] as [number, number], ...p.ghosts.flatMap((g) => g.cast.map((c): [number, number] => [c.x, c.y]))]) assert.ok(floorAt(x, y), `in the air at ${x},${y}`);
+    for (const [x, y] of [...p.candles, ...p.kneel, p.keepsake!, [p.exit.x, p.exit.y] as [number, number], ...p.ghosts.flatMap((g) => g.cast.map((c): [number, number] => [c.x, c.y]))]) assert.ok(floorAt(x, y), `in the air at ${x},${y}`);
     for (const [f, x, y] of p.decor) if (/^(bed|crate|barrel|kingstat|table|column|armstand|rack|bookcase|suit|chest|skeleton|tree|grave|gargoyle|chair|pew|well|bucket|heap|stonehead)_/.test(f)) assert.ok(floorAt(x, y) || floorAt(x, y - 1), `${f} floats at ${x},${y}`);
     needs(p.puzzle, ...p.parts.map((q) => `do:${q.id}`));
   });
@@ -197,9 +198,25 @@ test('throne: there is no way past the sword without the sword', () => {
 });
 
 test('the journal: every place has something to write down, and every drawing exists', () => {
-  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES]) {
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL]) {
     assert.ok(l.journal.length, l.name);
     assert.ok(wins(l.puzzle).some((end) => l.journal.every((j) => j.when(end))), l.name);
     for (const j of l.journal) if (j.entry.sketch) assert.ok(existsSync(new URL(`../public/assets/pages/${j.entry.sketch}.png`, import.meta.url)), j.entry.sketch);
   }
+});
+
+test('the Castle Wall: everybody stands on something, nobody is pushed off it, and the way across can be walked', () => {
+  const solids = solidsOf(WALL.map), platforms = WALL.ledges.map(([x, y]) => ({ from: x - 32, to: x + 32, top: y })), on = (x: number, y: number) => solids.some((s) => x > s.x && x < s.x + s.w && s.y === y), inside = (x: number, y: number) => solids.some((s) => x + 6 > s.x && x - 6 < s.x + s.w && y - 1 > s.y && y - 34 < s.y + s.h);
+  for (const p of WALL.people) for (let x = p.lo - 14; x <= p.hi + 14; x += 4) assert.ok(on(x, p.y) && !inside(x, p.y), `${p.id} at ${x}`);
+  for (const x of WALL.fires) assert.ok(on(x + 30, FLOOR) && !inside(x + 30, FLOOR), `fire at ${x}`);
+  for (let x = CAPTAIN.left; x < CAPTAIN.edge; x += 8) assert.ok(on(x, FLOOR), `the Captain at ${x}`);
+  // Run right, and jump whenever there's a wall or an edge. The bridge is down.
+  const w: World = { solids, platforms: [...platforms, { from: CAPTAIN.edge - 6, to: CAPTAIN.far + 6, top: FLOOR }], water: null, heavy: false }, b = new Body(...WALL.start), rock = (x: number, y: number) => solids.some((s) => x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h);
+  const under = (x: number, y: number) => rock(x, y + 4) || w.platforms.some((p) => x > p.from && x < p.to && Math.abs(p.top - y) < 3);
+  for (let i = 0; i < 60 * 60 && b.x < WALL.exit.x; i++) {
+    const up = platforms.some((l) => b.x > l.from - 34 && b.x < l.from - 20 && b.y - l.top > 10 && b.y - l.top < 44);
+    b.step({ dir: 1, jump: b.grounded && (rock(b.x + 12, b.y - 6) || !under(b.x + 5, b.y) || up), jumpHeld: true, down: false }, w); assert.ok(b.y < FLOOR + 40, `fell at ${b.x.toFixed(0)}`);
+  }
+  assert.ok(b.x >= WALL.exit.x, `stopped at ${b.x.toFixed(0)}`); assert.ok(CAPTAIN.far - CAPTAIN.edge > 82, 'the last gap must need the bridge');
+  needs(WALL.puzzle, 'hang', 'rescue');
 });

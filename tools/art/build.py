@@ -2,9 +2,9 @@
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from core import *
-import hero, tiles, props, props2, props3, props4, pages, fx, ui, scenes, sky
+import hero, soldiers, tiles, props, props2, props3, props4, pages, fx, ui, scenes, sky
 
-props.ALL.update(props2.ALL); props.ALL.update(props3.ALL); props.ALL.update(props4.ALL)
+props.ALL.update(props2.ALL); props.ALL.update(props3.ALL); props.ALL.update(props4.ALL); props.ALL.update(soldiers.ALL)
 # Outfit plus whatever is in hand, as the levels need them
 SHEETS = ['prisoner', 'guard', 'jerkin_none', 'jerkin_lantern', 'studded_none', 'studded_lantern', 'studded_hammer', 'mail_none', 'mail_lantern', 'mail_hammer', 'storm',
           *[f'{o}_{g}' for o, n in (('runed', 3), ('plate', 4), ('aegis', 5)) for g in ('none', 'lantern', 'hammer', 'spear', 'shield')[:n]]]
@@ -20,7 +20,7 @@ def save(im, *path):
 
 
 def do_hero(tier):
-    a, n = sheet(hero.frames(tier), 8)
+    a, n = sheet((soldiers if tier in soldiers.KINDS else hero).frames(tier), 8)
     save(a, 'hero', f'{tier}.png'); save(n, 'hero', f'{tier}_n.png')
 
 
@@ -80,7 +80,7 @@ if __name__ == '__main__':
     only = sys.argv[1:]
     want = lambda *names: not only or any(n in only for n in names)
     with ProcessPoolExecutor(max(2, min(8, (os.cpu_count() or 2) // 2))) as ex:
-        jobs = [ex.submit(do_hero, k) for k in SHEETS + hero.TIERS if want(k, 'hero')]
+        jobs = [ex.submit(do_hero, k) for k in SHEETS + hero.TIERS + soldiers.KINDS if want(k, 'hero')]
         jobs += [ex.submit(do_tiles, k) for k in ('dungeon', 'throne', 'cistern', 'forge', 'library', 'chapel', 'keep', 'meadow') if want(k, 'tiles')]
         jobs += [ex.submit(do_shade, *k) for k in (('shade', 'aegis', 'e8a0ff'), ('hollow', 'dawn', 'ff7ac8'), ('empty', 'guard', 'b48cf0')) if want(k[0], 'hero')]
         jobs += [ex.submit(do_sky, k) for k in sky.ALL if want(k, 'sky')]

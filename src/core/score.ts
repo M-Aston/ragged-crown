@@ -1,5 +1,5 @@
 /**
- * The music for the two great fights, the Storm Knight's and the king's. A choir, low brass, strings and war drums, written out in bars.
+ * The music for the great fights: the Storm Knight's, the Captain's and the king's. A choir, low brass, strings and war drums, written out in bars.
  * His has no tune you could whistle: it's low, slow and minor, and most of it is the space between blows, so each of his attacks can be heard over it.
  * All of it is built from the king's six notes, D F A G E D, which you've been hearing since the first ghost.
  */
@@ -74,5 +74,11 @@ const lance: Part = { bars: 4, chords: [Dm, Bb, Gm, A], drums: RIDE, strings: RU
 const iron: Part = { bars: 4, chords: [Dm, Dm, Eb, A], drums: 'A..kK...A..kK.kk', strings: '0...0...0...0.0.', choir: 0.5, bell: tune('D5:4 F5:4 A5:8 G5:4 E5:4 D5:8 Eb5:8 G5:8 E5:8 C#5:8'), rise: true };
 const knight: Score = { bpm: 144, loop: true, parts: [charge, lance, { ...charge, choir: 0.4, bell: tune('D5:4 F5:4 A5:4 G5:4 E5:4 D5:4 E5:4 F5:4 Bb5:8 A5:8 G5:8 E5:8') }, lance, iron] };
 
-export const SCORES = { wake, king, king2, arise, knight };
+/** The Captain's. A march that's been going far too long: drums, low brass, and a snare that never gets a rest. */
+const MARCH = 'K..rK.r.S..rK.rr';
+const step_: Part = { bars: 4, chords: [low, low, pit, dim], drums: MARCH, strings: '0...0...0...0.0.', crash: true, brass: tune('D2:6 D2:2 F2:4 E2:4 D2:12 -:4 Ab2:6 G2:2 F2:8 E2:8 C#2:8') };
+const hold_: Part = { bars: 4, chords: [low, minor, pit, sour], drums: 'K.r.S.r.K.rrS.r.', strings: '0.0.1.0.0.0.1.2.', choir: 0.35, brass: tune('A2:8 F2:8 Bb2:8 F2:8 Ab2:12 F2:4 A2:16') };
+const captain: Score = { bpm: 112, loop: true, vol: 0.66, parts: [step_, hold_, { ...step_, strings: '0..0..0.0..0..0.' }, { ...hold_, drums: 'K.rrS.rrK.KrS.TT', rise: true }] };
+
+export const SCORES = { wake, king, king2, arise, knight, captain };
 export type ScoreName = keyof typeof SCORES;

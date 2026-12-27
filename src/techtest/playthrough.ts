@@ -34,6 +34,7 @@ class Player {
     const s = this.scene; if (!s.def || !s.scene.isActive() || s.mode === 'title') return;
     const rock = (x: number, y: number) => s.def.map[Math.floor(y / 16)]?.[Math.floor(x / 16)] === '#', stray = (what: string, x: number, y: number) => { if (!this.strays.has(what)) { this.strays.add(what); this.log.push(`OUT OF BOUNDS: ${what} at ${x.toFixed(0)},${y.toFixed(0)}`); } };
     for (const a of s.actors) { if (a.shown <= 0.05) continue; for (const d of [-6, 6]) if (rock(a.x + d, a.y - 12)) stray(a.sheet, a.x, a.y); const f = s.ground.floor(a.x, a.y); const n = f < Infinity && f > a.y + 2 && !a.vy ? (this.hung.get(a) ?? 0) + 1 : 0; this.hung.set(a, n); if (n > 2) stray(`${a.sheet} in the air`, a.x, a.y); }
+    for (const f of s.folk ?? []) if (f.foe) for (const d of [-6, 6]) if (rock(f.foe.x + d, f.foe.y - 12)) stray(f.id, f.foe.x, f.foe.y);
     for (const k of ['knight', 'king', 'shade']) if (s[k] && !s[k].hidden) for (const d of [-8, 8]) if (rock(s[k].x + d, s[k].y - 12)) stray(k, s[k].x, s[k].y);
     for (const k of ['crate', 'buoy']) if (s[k]?.getData?.('loose')) { const b = s[k].getBounds(); for (const x of [b.x + 3, b.right - 3]) for (const y of [b.y + 3, b.bottom - 4]) if (rock(x, y)) stray(k, x, y); }
   }
@@ -312,6 +313,51 @@ function highwalk(p: Player) {
   p.climb([[1020, 188], [1084, 154]], 966, 1060); p.tap('KeyE'); p.tick(20); p.at('keepsake'); p.tap('Digit3'); p.down('KeyD'); p.until('wall', () => p.x > 1150 && p.scene.body.grounded); p.up('KeyD'); p.tick(10); for (let i = 0; i < 2; i++) { p.tap('KeyF'); p.tick(34); } p.expect('the wall stood', p.s.wall);
   p.walk(1330); p.expect('missed the first step', p.hop({ from: 1350, to: 1410, top: 192 }, 1290, 1344)); p.expect('missed the second step', p.hop({ from: 1430, to: 1500, top: 160 }, 1356, 1424)); p.down('KeyD'); p.until('see him', () => p.x > 1510); p.up('KeyD'); p.tick(260); p.at('ghost'); p.tick(200); p.at('goodbye'); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
 }
+/** Runs right over whatever's in the way: walls, gaps, ledges and arrows. */
+function dash(p: Player, to: number, max = 1500) {
+  let jump = 0; const rock = (x: number, y: number) => p.scene.world.solids.some((s: any) => x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h), flat = p.scene.world.platforms as { from: number; to: number; top: number }[];
+  p.down('KeyD');
+  p.until(`run to ${to}`, () => {
+    const b = p.scene.body, air = !rock(b.x + 5, b.y + 4) && !flat.some((q) => b.x > q.from && b.x < q.to && Math.abs(q.top - b.y) < 3), up = flat.some((l) => b.x > l.from - 34 && b.x < l.from - 20 && b.y - l.top > 10 && b.y - l.top < 44), shot = p.scene.arrows.some((a: any) => !a.stuck && Math.abs(a.x - b.x) < 62 && Math.sign(b.x - a.x) === Math.sign(a.vx) && a.y > b.y - 34 && a.y < b.y);
+    if (b.grounded && !jump && (rock(b.x + 12, b.y - 6) || air || up || shot)) { p.down('Space'); jump = 32; } if (jump && !--jump) p.up('Space'); return b.x >= to;
+  }, max);
+  p.up('KeyD', 'Space'); p.until('land', () => p.scene.body.grounded, 120); p.tick(4);
+}
+/** Knocks the shield away, then him, stepping back out of the way of the sword. */
+function footman(p: Player, id: string) {
+  const s = p.scene.folk.find((f: any) => f.id === id); p.tap('Digit3');
+  p.until(`beat ${id}`, () => { p.up('KeyA', 'KeyD'); const d = s.foe.x - p.x; if (s.mind === 'down') return true; if (Math.abs(d) > 34 || Math.sign(d) !== p.scene.facing) p.down(d > 0 ? 'KeyD' : 'KeyA'); else p.tap('KeyF', 1); return false; }, 900); p.up('KeyA', 'KeyD');
+}
+function wall(p: Player) {
+  const S = () => p.scene, who = (id: string) => S().folk.find((f: any) => f.id === id), hearts = () => S().hearts as number;
+  p.tick(40); p.at('arrive'); p.expect('no hearts', hearts() === 5); dash(p, 130); p.expect('the first fire', p.s.fire0); p.at('first fire');
+  // Standing still in front of an archer has to hurt, and behind a block it mustn't.
+  dash(p, 650); p.until('drawing', () => who('a1').mind === 'tell', 400); p.tick(45); p.at('archer'); p.until('shot', () => hearts() < 5, 400); p.walk(738); const was = hearts(); p.tick(300); p.expect('shot through a block', hearts() === was); p.at('behind the block');
+  p.tap('Digit5'); dash(p, 836); p.tap('KeyF'); p.until('the archer', () => p.s.a1, 90); p.tick(60); p.at('set free'); p.tick(200);
+  dash(p, 1070); p.expect('the second fire', p.s.fire1); p.walk(1040); p.tap('KeyE'); p.until('rested', () => S().mode === 'play' && hearts() === 5, 120); p.expect('the suit stayed down', who('a1').mind === 'watch' && who('a1').empty); p.at('rested');
+  dash(p, 1300); footman(p, 'f1'); p.at('footman down'); p.expect('freed under the flag', !p.s.f1); p.until('he gets up', () => who('f1').mind === 'up', 400); p.tick(20); p.at('and up again');
+  dash(p, 1730, 2400); p.tap('Digit2'); p.expect('not on the platform', p.y === 240); p.walk(1740); p.tap('KeyF'); p.until('the flag', () => p.s.b1, 60); p.tick(40); p.at('flag'); p.tick(90);
+  p.down('KeyA'); p.until('down', () => p.x < 1680 && S().body.grounded); p.up('KeyA'); for (const id of ['f2', 'f1']) { footman(p, id); p.until(`${id} goes home`, () => p.s[id], 120); } p.tick(300); p.expect('they got up without a flag', who('f1').mind === 'down' && who('f2').mind === 'down'); p.at('they stay down');
+  dash(p, 2030, 2400); p.expect('the third fire', p.s.fire2); p.tap('Digit1'); p.down('KeyD'); p.until('fall', () => S().mode === 'out', 400); p.up('KeyD'); p.until('put back', () => S().mode === 'play', 200); p.expect('fell to the wrong place', Math.abs(p.x - 2030) < 8); p.at('fell');
+  dash(p, 2200); p.at('broken stretch'); dash(p, 2446); p.climb([[2404, 246], [2350, 214], [2296, 184]], 2400, 2462); p.tap('KeyE'); p.expect('the head', p.s.head); p.tick(20); p.at('stone head'); p.down('KeyD'); p.until('down', () => p.y >= 288 && S().body.grounded); p.up('KeyD'); p.tick(6);
+  dash(p, 2540); footman(p, 'f3'); p.until('the third footman', () => p.s.f3, 120); p.at('landing'); p.tap('Digit5'); dash(p, 2790); p.tap('KeyF'); p.until('the second archer', () => p.s.a2, 200); p.at('perch');
+  dash(p, 3022); p.expect('the last fire', p.s.fire3); if (hearts() < 5) { p.walk(2992); p.tap('KeyE'); p.until('rested', () => S().mode === 'play' && hearts() === 5, 120); } p.at('last fire');
+  p.tap('Digit3'); p.down('KeyD'); p.until('meet', () => S().mode === 'cine', 400); p.up('KeyD'); p.tick(100); p.at('the captain'); p.until('fight', () => S().mode === 'play', 300);
+  // Just walking at him has to lose, and put you by the fire with him back at the start.
+  p.until('beaten', () => { p.up('KeyD'); if (p.x < S().cap.x - 50) p.down('KeyD'); return S().mode === 'out'; }, 6000); p.up('KeyD'); p.until('put back', () => S().mode === 'play', 200); p.expect('put back in the wrong place', Math.abs(p.x - 3022) < 8 && S().front === 3290 && hearts() === 5); p.at('beaten'); p.down('KeyD'); p.until('again', () => S().mind === 'pace', 300); p.up('KeyD');
+  let jump = 0, least = 5, last = 5; const hurts: string[] = [], seen = new Set<string>(), order: string[] = []; let prev = '';
+  p.until('the captain', () => {
+    const s = S(), k = s.cap, d = k.x - p.x, near = Math.abs(d); if (s.mode === 'cine') { p.up('KeyA', 'KeyD', 'Space'); return true; } p.expect(`lost to the captain, ${hurts.join(', ')}`, s.mind !== 'away'); if (hearts() < last) hurts.push(s.arrows.some((a: any) => !a.stuck) ? 'an arrow' : `${s.move} ${s.mind} ${s.t.toFixed(2)} at ${d.toFixed(0)}`); last = hearts(); least = Math.min(least, last);
+    if (s.mind !== prev && s.mind === 'blow') { order.push(s.move); if (!seen.has(s.move)) { seen.add(s.move); p.tick(5); p.at(s.move); } } if (s.mind === 'flag' && prev !== 'flag') { p.tick(60); p.at('takes the flag'); } prev = s.mind;
+    p.up('KeyA', 'KeyD'); const go = (dir: number) => p.down(dir > 0 ? 'KeyD' : 'KeyA'), low = (s.mind === 'blow' && s.move === 'charge' && near < 70 && Math.sign(p.x - k.x) === k.facing) || (s.move === 'sweep' && ((s.mind === 'tell' && s.t > 0.56) || s.mind === 'blow') && near < 110);
+    if (low && s.body.grounded && !jump) { p.down('Space'); jump = 26; } if (jump && !--jump) p.up('Space');
+    if (['tired', 'open'].includes(s.mind)) { if (near > 30) go(d); else { s.facing = Math.sign(d) || 1; p.tap('KeyF', 1); } } else if (['tell', 'blow'].includes(s.mind) && s.move !== 'sweep' && !(s.move === 'charge' && s.mind === 'blow')) { if (near < (s.move === 'slash' || s.move === 'bash' ? 92 : 125)) go(-d); } else if (s.mind === 'pace' && near > 72) go(d); else if (s.mind === 'pace' && near < 58) go(-d);
+    return false;
+  }, 12000);
+  p.up('KeyA', 'KeyD', 'Space', 'KeyF'); p.log.push(`attacks: ${order.join(', ')}; fewest hearts ${least}`); p.expect(`he only used ${seen.size} attacks`, seen.size === 5); p.expect('the same attack twice running', !order.some((m, i) => i && m === order[i - 1] && m !== 'charge')); p.tick(14); p.at('over the edge'); p.until('hanging', () => S().mode === 'play', 400); p.expect('the chain is not in hand', S().gearNow === 'chain'); p.tick(20); p.at('hanging');
+  p.walk(3600); p.down('KeyF'); p.until('caught', () => S().hooked?.id === 'hand', 60); p.tick(70); p.at('pulling'); p.until('pulled up', () => S().mode === 'cine', 400); p.up('KeyF'); p.tick(60); p.at('pulled up'); p.tick(110); p.at('out he gets'); p.tick(180); p.at('salute'); p.tick(140); p.at('bridge'); p.until('the bridge', () => S().mode === 'play', 400); p.expect('not saved', p.s.captain);
+  p.tick(30); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
+}
 function gallery(p: Player) {
   p.tick(30); p.at('arrive'); p.walk(150); p.tap('Digit6'); p.down('KeyF'); p.until('light', () => p.s.eye, 90); p.at('light'); p.up('KeyF'); p.tick(80); p.down('KeyD'); p.until('first window', () => p.x > 640); p.at('windows'); p.until('third window', () => p.x > 1060); p.at('middle'); p.until('last window', () => p.x > 1668); p.up('KeyD'); p.tick(20); p.at('last'); p.walk(1790); p.tap('KeyE'); p.tick(60); p.at('keepsake'); p.tick(60); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
 }
@@ -319,7 +365,7 @@ function cell(p: Player) { p.tick(340); p.at('chained'); p.tick(200); p.at('tall
 function road(p: Player) { p.tick(40); p.at('gate'); p.down('KeyD'); p.until('first piece', () => p.x > 520); p.at('shed'); p.until('walk', () => p.x > 1240); p.at('nearly'); p.until('home', () => p.s.out, 900); p.up('KeyD'); p.tick(120); p.at('running'); p.tick(260); p.at('home'); }
 
 /** By number, as in `order.ts`. Nine is the last room again, with the other ending. */
-const RUNS: Record<number, (p: Player) => void> = { 1: oubliette, 2: gaol, 3: cistern, 4: forge, 5: library, 6: chapel, 7: keep, 8: throne, 9: (p) => throne(p, true), 11: drains, 12: stairs, 13: wellhouse, 14: armoury, 15: court, 16: highwalk, 17: gallery, 21: cell, 22: road };
+const RUNS: Record<number, (p: Player) => void> = { 1: oubliette, 2: gaol, 3: cistern, 4: forge, 5: library, 6: chapel, 7: keep, 8: throne, 9: (p) => throne(p, true), 11: drains, 12: stairs, 13: wellhouse, 14: armoury, 15: court, 16: highwalk, 17: gallery, 18: wall, 21: cell, 22: road };
 /** Where each should lead. The two endings lead to the title. */
 const NEXT = (n: number) => (n === 8 ? ROAD : n === 9 ? CELL : after(n));
 

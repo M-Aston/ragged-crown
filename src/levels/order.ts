@@ -1,5 +1,5 @@
-/** The castle from bottom to top: the eight big rooms, and the passages (11 to 17) that join them. */
-export const ORDER = [1, 11, 2, 12, 3, 13, 4, 14, 5, 15, 6, 16, 7, 17, 8];
+/** The castle from bottom to top: the eight big rooms, and the passages (11 to 18) that join them. */
+export const ORDER = [1, 11, 2, 12, 3, 13, 4, 14, 5, 15, 6, 16, 18, 7, 17, 8];
 /** The two ways it can end. */
 export const CELL = 21, ROAD = 22;
 /** How far up a place is. Endings aren't anywhere on the way up. */

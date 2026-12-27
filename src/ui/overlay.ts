@@ -28,7 +28,7 @@ type Frames = Record<string, { frame: { x: number; y: number; w: number; h: numb
 const KEEPS = ['A toy knight', 'A red ribbon', 'A music box', 'A wooden sword', 'A paper crown', 'A kite', 'A child\'s drawing of someone in a crown'];
 const CLOTHES = ['prisoner', 'jerkin_none', 'studded_none', 'mail_none', 'runed_none', 'plate_none', 'aegis_none', 'dawn'];
 /** The castle cut in half, bottom to top: where each place goes on the map in the front of the journal. */
-const ROOMS: [n: number, x: number, y: number, w: number, h: number][] = [[1, 8, 162, 28, 14], [11, 40, 166, 42, 9], [2, 86, 160, 42, 15], [12, 130, 134, 12, 34], [3, 78, 132, 46, 21], [13, 60, 124, 11, 32], [4, 6, 124, 48, 18], [14, 20, 108, 44, 10], [5, 76, 98, 46, 26], [15, 34, 88, 36, 13], [6, 6, 56, 24, 45], [16, 34, 66, 54, 7], [7, 92, 52, 38, 36], [17, 62, 40, 58, 8], [8, 36, 8, 50, 27]];
+const ROOMS: [n: number, x: number, y: number, w: number, h: number][] = [[1, 8, 162, 28, 14], [11, 40, 166, 42, 9], [2, 86, 160, 42, 15], [12, 130, 134, 12, 34], [3, 78, 132, 46, 21], [13, 60, 124, 11, 32], [4, 6, 124, 48, 18], [14, 20, 108, 44, 10], [5, 76, 98, 46, 26], [15, 34, 88, 36, 13], [6, 6, 56, 24, 45], [16, 34, 66, 28, 7], [18, 64, 74, 26, 6], [7, 92, 52, 38, 36], [17, 62, 40, 58, 8], [8, 36, 8, 50, 27]];
 const PAD: Record<string, string> = { E: 'X', Space: 'A', Click: 'RT', Hold: 'RT', S: '↓', A: '←', D: '→', Tab: 'Back', H: 'Y', Q: 'B', 1: 'LB', 2: 'RB', 3: 'RB', F: 'RT', 'Hold H': 'Hold Y', 'Hold E': 'Hold X', 'Hold F': 'Hold RT', 'Hold S': 'Hold ↓' };
 
 /** All lettering and menus. Page elements rather than sprites, so they stay sharp and work with a screen reader. */
@@ -259,7 +259,7 @@ export class Overlay {
       if (i === next) { dots(x, y, x + w, y, 3); dots(x, y + h, x + w, y + h, 3); dots(x, y, x, y + h, 3); dots(x + w, y, x + w, y + h, 3); return; }
       g.fillRect(x, y, w + 1, 1); g.fillRect(x, y + h, w + 1, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w, y, 1, h);
       for (let k = 2; k < w; k += 2) g.fillRect(x + k, y + h - 1 - (k % 4 ? 1 : 0), 1, 1); // a bit of shading along the floor
-      if (n === 8 || n === 7 || n === 16) for (let k = 0; k < w; k += 6) g.fillRect(x + k, y - 2, 3, 2); // battlements
+      if (n === 8 || n === 7 || n === 16 || n === 18) for (let k = 0; k < w; k += 6) g.fillRect(x + k, y - 2, 3, 2); // battlements
       if (n === 6) for (let k = 0; k < 9; k++) g.fillRect(x + 4 + k, y - k, 17 - k * 2 > 0 ? 17 - k * 2 : 1, 1); // its steeple
       if (here) { const [cx, cy] = mid([n, x, y, w, h]); g.fillStyle = '#fff4d0'; g.fillRect(cx - 1, cy - 3, 3, 3); g.fillRect(cx - 2, cy, 5, 3); g.fillRect(cx - 1, cy + 3, 1, 2); g.fillRect(cx + 1, cy + 3, 1, 2); }
     });

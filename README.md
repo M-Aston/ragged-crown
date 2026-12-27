@@ -10,13 +10,13 @@ A side-view pixel-art escape-room adventure for the browser. Design: [docs/GDD.m
 
 Every push to `master` is built and put on GitHub Pages by `.github/workflows/pages.yml`.
 
-To check a whole level, open the browser console on the dev server and run `await playthrough(2)`, with any place: 1 to 8 are the main rooms, 11 to 17 the passages between them. `playthrough(9)` is the throne again with the other ending, and 21 and 22 are the two last scenes.
+To check a whole level, open the browser console on the dev server and run `await playthrough(2)`, with any place: 1 to 8 are the main rooms, 11 to 18 the passages between them. `playthrough(9)` is the throne again with the other ending, and 21 and 22 are the two last scenes.
 It finishes the place with real key presses in a few seconds and reports where it got stuck, if it did, along with anyone or anything that ended up inside a wall.
 `await checkSaves()` loads saves from all over every level and checks the hero lands somewhere sensible.
 `checkMenus()` lists any menu that doesn't fit the current window size. None of them touch the saved game.
 
 Each main room is two files in `src/levels`: the rules, hints and layout (`gaol.ts`), and the room itself (`GaolScene.ts`).
-The seven passages are all in `passages.ts` and `PassageScene.ts`, apart from the fight in `CourtScene.ts`. `order.ts` says what leads to what.
+The passages are in `passages.ts` and `PassageScene.ts`, apart from the fight in `CourtScene.ts` and the Castle Wall in `wall.ts`, `Garrison.ts` and `WallScene.ts`. `order.ts` says what leads to what.
 The two endings finish in `CellScene.ts` and `RoadScene.ts`.
 What they share (movement, gear, prompts, saving) is in `Room.ts`. The king's music and the Storm Knight's are written out in `src/core/score.ts`.
 
