@@ -126,4 +126,103 @@ def sk_hymn():
     return c
 
 
-ALL = dict(sk_pair=sk_pair, sk_hymn=sk_hymn, parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate)
+class Ink:
+    """A picture gone over with a pen: dark outlines, and dots where the shadows are."""
+    def __init__(self, w, h):
+        self.im = Image.new('RGBA', (w, h))
+
+    def add(self, src, x, y, flip=False, down=False, faint=False):
+        """Draws a sprite with its feet at x, y. `down` hangs it upside down, like something in water."""
+        im = src.image() if hasattr(src, 'image') else src
+        box = im.getbbox(); im = im.crop(box)
+        if flip:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        if down:
+            im = im.transpose(Image.FLIP_TOP_BOTTOM)
+        p = np.asarray(im).astype(int); a = p[..., 3] > 0; v = p[..., :3] @ np.array([.3, .55, .15]) / 255
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        edge = a & ~ndimage.binary_erosion(a)
+        on = edge | (a & (v < .17)) | (a & (v < .4) & ((xx + yy) % 2 == 0)) | (a & (v < .55) & (xx % 2 == 0) & (yy % 2 == 0))
+        if faint:
+            on &= (yy % 4 != 0); a &= (yy % 4 != 0)
+        out = np.zeros(p.shape, np.uint8); out[a] = (*LIN[4], 255); out[on] = (*INKB, 255)
+        self.im.alpha_composite(Image.fromarray(out, 'RGBA'), (int(x - im.width / 2), int(y if down else y - im.height)))
+        return self
+
+    def ground(self, y, x0=2, x1=None):
+        for x in range(x0, x1 or self.im.width - 2):
+            if (x * 7) % 11 > 1:
+                self.im.putpixel((x, y + (1 if (x // 9) % 3 == 0 else 0)), (*INKB, 255))
+        return self
+
+    def image(self):
+        return self.im
+
+
+def man(tier, anim='idle', i=0):
+    import hero
+    return hero.draw(tier, anim, i, dict(hero.ANIMS)[anim])
+
+
+def sk_coat():
+    import props4
+    return Ink(92, 52).ground(48).add(props4.bin_()[0], 30, 48).add(man('prisoner', 'reach', 2), 62, 48, flip=True)
+
+
+def sk_child():
+    import props4
+    return Ink(92, 52).ground(48).add(man('jerkin_none', 'reach', 1), 30, 48).add(props4.child()[6], 62, 48, flip=True)
+
+
+def sk_pool():
+    k = Ink(92, 88).ground(40, 2, 24).ground(40, 66, 90)
+    return k.add(man('studded_none', 'kneel', 2), 44, 40).add(man('dawn', 'idle', 0), 46, 43, down=True, faint=True)
+
+
+def sk_kneel():
+    import props4
+    return Ink(92, 52).ground(48).add(props4.kneeler()[0], 28, 48).add(man('mail_none'), 68, 48, flip=True)
+
+
+def sk_storm():
+    return Ink(104, 58).ground(54).add(man('storm', 'kneel', 3), 34, 54).add(man('runed_none'), 78, 54, flip=True)
+
+
+def sk_goodbye():
+    import props4
+    return Ink(92, 52).ground(48).add(man('plate_none', 'kneel', 3), 32, 48).add(props4.child()[6], 58, 48, flip=True)
+
+
+def sk_crown():
+    return Ink(60, 46).add(props3.crown()[0].image().resize((48, 36), 0), 30, 44)
+
+
+def sk_twin():
+    k = Ink(104, 52).ground(48).add(man('aegis_none'), 26, 48).add(man('aegis_none', 'attack', 1), 78, 48, flip=True)
+    for y in range(2, 48):
+        k.im.putpixel((52 + (1 if (y // 5) % 2 else 0), y), (*INKB, 255))
+    return k
+
+
+def sk_sword():
+    import props4
+    return Ink(100, 34).add(props4.reforge()[0].image().crop((0, 14, 96, 34)), 50, 30)
+
+
+def icon(px):
+    """The crown on a dark stone, for browser tabs, home screens and the taskbar."""
+    w = 32
+    c = Canvas(w, w)
+    c.part(c.rect(0, 0, w, w, 4), R['bgstone'], outline=None, bias=.6)
+    s = c.rect(4, 19, 24, 8, 2.4)
+    for x, top in ((4, 8), (12.5, 4), (21, 11)):  # one point has been broken short
+        s = s | c.poly([(x, 20), (x + 7, 20), (x + 3.5, top)], 2.2)
+    c.part(s, R['gold'], gloss=True, bias=.5)
+    for x in (8, 16, 24):
+        c.part(c.ell((x, 23), 1.6, 1.6), R['violet'], bias=1.4)
+    c.line((12, 19), (14, 26), INKB)
+    return c.image().resize((px, px), 0)
+
+
+ALL = dict(sk_pair=sk_pair, sk_hymn=sk_hymn, parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate,
+           sk_coat=sk_coat, sk_child=sk_child, sk_pool=sk_pool, sk_kneel=sk_kneel, sk_storm=sk_storm, sk_goodbye=sk_goodbye, sk_crown=sk_crown, sk_twin=sk_twin, sk_sword=sk_sword)

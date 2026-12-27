@@ -59,6 +59,7 @@ export const LEVEL: LevelDef = {
   journal: [
     { when: (s) => !!s.rota, page: 'left', entry: { sketch: 'sk_rota', scale: 1.5, alt: 'Cell one lit, cell two crossed out, cell three lit, cell four lit' } },
     { when: (s) => !!s.rota, page: 'left', entry: { text: 'On the guards\' board. Only shows in lantern light.' } },
-    { when: (s) => !!s.orders, page: 'right', entry: { text: 'Bottom cell: one prisoner. No name, no visitors. By order of the king.' } },
+    { when: (s) => !!s.orders, page: 'right', entry: { text: '"Bottom cell: one prisoner. No name, no visitors. By order of the king."' } },
+    { when: (s) => !!s.orders, page: 'right', entry: { text: 'I was in the bottom cell.' } },
   ],
 };

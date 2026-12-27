@@ -99,10 +99,13 @@ export class Chapel extends Room {
       this.statue.setFrame('statue_1'); audio.play('clash'); this.strikeSky(L.statue); this.trauma.add(0.8); this.hud.flash(0.5); audio.setLayer(2);
       this.time.delayedCall(600, () => { this.puff(this.body.x, this.body.y - 18); this.gain(() => this.dismiss()); });
     } else if (what === 'gate1' || what === 'gate2' || what === 'gate3') {
-      const i = Number(what[4]) - 1; audio.play('charged'); audio.play('bolts'); this.time.delayedCall(350, () => this.raise(this.gates[i], `gate${i}`));
+      // You see it go: out of the ball, into the bars, and only then does the gate move.
+      const i = Number(what[4]) - 1, ball = this.balls[i]?.im, from: [number, number] = i < 2 ? [ball.x, ball.y - 32] : [L.bells[3], L.bellY];
+      if (i === 2) for (let k = 0; k < 3; k++) this.arc([L.bells[k], L.bellY], [L.bells[k + 1], L.bellY], 0.4);
+      this.time.delayedCall(110, () => this.electrify(this.gates[i], from, 1.7)); this.time.delayedCall(620, () => { audio.play('bolts'); this.raise(this.gates[i], `gate${i}`, 850); });
       if (i === 2) { audio.song('climb'); this.hud.flash(0.3); this.strikeSky(1410); this.unlight(1600); this.time.delayedCall(900, () => this.say('Up, then.')); }
     } else if (e === 'hymn') this.entry(); else if (e === 'wrong') { this.time.delayedCall(260, () => { audio.play('wrong'); this.trauma.add(0.25); }); this.unlight(480); } else if (e === 'note') this.sparks.explode(10, this.body.x, this.body.y - 60);
-    else if (what === 'hatch') { const h = this.hatches[Number(arg)]; audio.play('clang'); this.trauma.add(0.45); this.dust.explode(20, h.x, h.y + 8); this.unblock(`hatch${arg}`); this.tweens.add({ targets: h, x: h.x + 66, duration: 420, ease: 'Quad.easeIn', onComplete: () => h.setVisible(false) }); } else if (e === 'level:complete') { this.strikeSky(L.exit); this.trauma.add(1); this.hud.flash(0.7); this.finish(1100); }
+    else if (what === 'hatch') { const h = this.hatches[Number(arg)], q = this.balls[2 + Number(arg)].im; this.electrify(h, [q.x, q.y - 32], 0.6); audio.play('clang'); this.trauma.add(0.45); this.dust.explode(20, h.x, h.y + 8); this.unblock(`hatch${arg}`); this.tweens.add({ targets: h, x: h.x + 66, duration: 420, ease: 'Quad.easeIn', onComplete: () => h.setVisible(false) }); } else if (e === 'level:complete') { this.strikeSky(L.exit); this.trauma.add(1); this.hud.flash(0.7); this.finish(1100); }
   }
   /** Thunder, and every window lit at once. */
   private strikeSky(x: number, far = false) { audio.play('thunder', far ? 1 : 0); this.lit = 0.34; this.trauma.add(0.25); this.sky.setPosition(x, this.body.y - 90); this.windows.forEach((w) => w.setFrame('lancet_1').setLighting(false)); }

@@ -96,6 +96,8 @@ if __name__ == '__main__':
         json.dump(scenes.SCENES, h)
     for name, fn in pages.ALL.items():
         save(fn().image(), 'pages', f'{name}.png')
+    for px in (32, 192, 512):
+        save(pages.icon(px), '..', f'icon-{px}.png')
     import peek  # needs the sheets above
     save(peek.render(), 'level1', 'peek.png')
     print(f'art built in {time.time() - t:.1f}s')

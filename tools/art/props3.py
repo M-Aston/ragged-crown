@@ -554,7 +554,7 @@ def tablet():
 
 
 def altar():
-    """The last of the armour: 0 waiting, 1 worn."""
+    """The last of the armour: 0 waiting, 1 worn. The sword that goes with it is in pieces next door: see props4.reforge."""
     import hero
     out = []
     for k in (0, 1):
@@ -568,8 +568,6 @@ def altar():
                 c.part(c.ell((x, 38), 6, 5), D, gloss=True, bias=.4)
             c.part(c.ell((32, 46), 3, 3), G, gloss=True)
             c.stamp(hero.HEADS['dawn'], hero.KEY, 24, 18)
-            f = lambda d, s: add((54, 66), rot(d, s, -90))
-            c.part(c.poly([f(2, -2.6), f(40, -2.2), f(45, 0), f(40, 2.2), f(2, 2.6)], 2.4), D, bias=.9); c.part(c.cap(f(2, -5), f(2, 5), 1.5), G, gloss=True); c.line(f(6, 0), f(40, 0), R['fire'][3])
         else:
             c.part(c.cap((22, 44), (42, 44), 2), W)
         out.append(c)

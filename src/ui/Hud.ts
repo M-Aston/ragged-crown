@@ -6,6 +6,8 @@ import { settings } from '../core/settings.ts';
 export class Hud extends Phaser.Scene {
   private book!: Phaser.GameObjects.Image;
   private slots: Phaser.GameObjects.Container[] = [];
+  /** Something in the book you haven't looked at. */
+  private dot!: Phaser.GameObjects.Graphics;
   private aim!: Phaser.GameObjects.Image;
   private white!: Phaser.GameObjects.Rectangle;
   private shown = '';
@@ -19,7 +21,7 @@ export class Hud extends Phaser.Scene {
   create() {
     this.slots = []; this.shown = ''; this.quiet = false; this.life = -1; this.foe = ''; this.pocket = null;
     this.hearts = Array.from({ length: 5 }, (_, i) => this.add.image(18 + i * 18, 18, 'ui', 'heart_0').setVisible(false)); this.bar = this.add.graphics(); this.crest = this.add.image(VIEW_W / 2, 13, 'props', 'crown_0').setVisible(false);
-    this.book = this.add.image(VIEW_W - 20, 20, 'ui', 'journal_0').setVisible(false);
+    this.book = this.add.image(VIEW_W - 20, 20, 'ui', 'journal_0').setVisible(false); this.dot = this.add.graphics().fillStyle(0x0b0812).fillRect(VIEW_W - 14, 6, 7, 7).fillStyle(0xffd34a).fillRect(VIEW_W - 13, 7, 5, 5).fillStyle(0xfff6c8).fillRect(VIEW_W - 13, 7, 2, 2).setVisible(false);
     this.white = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0xfff2d8).setOrigin(0).setAlpha(0);
     this.strips = [0, 1].map((i) => this.add.rectangle(0, i ? VIEW_H : 0, VIEW_W, 24, 0x07060d).setOrigin(0, i).setScale(1, 0).setDepth(-1));
     this.aim = this.add.image(0, 0, 'ui', 'reticle_0').setVisible(false);
@@ -29,15 +31,15 @@ export class Hud extends Phaser.Scene {
   bars(on: boolean) {
     if (!this.strips.length) return;
     this.tweens.killTweensOf(this.strips); this.tweens.add({ targets: this.strips, scaleY: on ? 1 : 0, duration: 320, ease: 'Sine.easeOut' });
-    this.quiet = on; this.slots.forEach((s) => s.setVisible(!on)); this.pocket?.setVisible(!on); this.book.setAlpha(on ? 0 : 1);
+    this.quiet = on; this.slots.forEach((s) => s.setVisible(!on)); this.pocket?.setVisible(!on); this.book.setAlpha(on ? 0 : 1); this.dot.setAlpha(on ? 0 : 1);
   }
   private quiet = false;
   /** Icons in the order they were found, with the one in hand picked out. */
-  show(o: { gear: number[]; held: number; journal: boolean; carry?: number }) {
+  show(o: { gear: number[]; held: number; journal: boolean; fresh?: boolean; carry?: number }) {
     const id = JSON.stringify(o);
     if (id === this.shown || !this.book) return;
     this.shown = id;
-    this.book.setVisible(o.journal);
+    this.book.setVisible(o.journal); this.dot.setVisible(o.journal && !!o.fresh);
     this.slots.forEach((s) => s.destroy()); this.pocket?.destroy(); this.pocket = null;
     this.slots = o.gear.map((g, i) => {
       const on = i === o.held;

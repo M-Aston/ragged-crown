@@ -71,6 +71,6 @@ export const LEVEL: LevelDef = {
     { when: (s) => !!s.plan, page: 'left', entry: { sketch: 'sk_key', scale: 2, alt: 'A key: a ring, then a thin part, a thick part and a middling one' } },
     { when: (s) => !!s.plan, page: 'left', entry: { text: 'The gate key. Thin, thick, middling.' } },
     { when: (s) => !!s.orders, page: 'right', entry: { text: '"Melt down the king\'s armour. All of it. He must never wear it again."' } },
-    { when: (s) => !!s.orders, page: 'right', entry: { text: 'My handwriting again.' } },
+    { when: (s) => !!s.orders, page: 'right', entry: { text: 'My handwriting again. The smith didn\'t listen.' } },
   ],
 };

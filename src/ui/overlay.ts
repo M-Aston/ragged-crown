@@ -14,7 +14,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Omit<H
 export interface Spot { x: number; y: number }
 /** Keys floating over the thing they work on. Names are the keyboard's; a gamepad gets its own. */
 export interface Tip extends Spot { keys: string[] }
-export interface Page { text?: string; sketch?: string; scale?: number; alt?: string }
+export interface Page { text?: string; sketch?: string; scale?: number; alt?: string; /** Not looked at yet: the ink goes on as you watch. */ fresh?: boolean }
+/** One place's worth of the journal. */
+export interface Chapter { n: number; name: string; left: Page[]; right: Page[] }
+export interface Book { chapters: Chapter[]; here: number; /** Everywhere you've been, bottom to top. */ been: number[]; /** How far through the wardrobe you are. */ worn: number; keeps: number[] }
 export interface Place { n: number; name: string }
 /** One line of what the thing in your hand does: the key, then the word for it. */
 export interface Grip { key: string; does: string }
@@ -23,6 +26,9 @@ export const ART = new URL(`${import.meta.env.BASE_URL}assets/`, document.baseUR
 type Frames = Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
 /** For screen readers only. Nobody else is told. */
 const KEEPS = ['A toy knight', 'A red ribbon', 'A music box', 'A wooden sword', 'A paper crown', 'A kite', 'A child\'s drawing of someone in a crown'];
+const CLOTHES = ['prisoner', 'jerkin_none', 'studded_none', 'mail_none', 'runed_none', 'plate_none', 'aegis_none', 'dawn'];
+/** The castle cut in half, bottom to top: where each place goes on the map in the front of the journal. */
+const ROOMS: [n: number, x: number, y: number, w: number, h: number][] = [[1, 8, 162, 28, 14], [11, 40, 166, 42, 9], [2, 86, 160, 42, 15], [12, 130, 134, 12, 34], [3, 78, 132, 46, 21], [13, 60, 124, 11, 32], [4, 6, 124, 48, 18], [14, 20, 108, 44, 10], [5, 76, 98, 46, 26], [15, 34, 88, 36, 13], [6, 6, 56, 24, 45], [16, 34, 66, 54, 7], [7, 92, 52, 38, 36], [17, 62, 40, 58, 8], [8, 36, 8, 50, 27]];
 const PAD: Record<string, string> = { E: 'X', Space: 'A', Click: 'RT', Hold: 'RT', S: '↓', A: '←', D: '→', Tab: 'Back', H: 'Y', Q: 'B', 1: 'LB', 2: 'RB', 3: 'RB', F: 'RT', 'Hold H': 'Hold Y', 'Hold E': 'Hold X', 'Hold F': 'Hold RT', 'Hold S': 'Hold ↓' };
 
 /** All lettering and menus. Page elements rather than sprites, so they stay sharp and work with a screen reader. */
@@ -44,7 +50,7 @@ export class Overlay {
     stage.append(this.root);
     addEventListener('keydown', (e) => {
       if (!this.modal) return;
-      const dir = { ArrowUp: 'up', ArrowDown: 'down', KeyW: 'up', KeyS: 'down', Escape: 'back', KeyE: 'ok' }[e.code];
+      const dir = { ArrowUp: 'up', ArrowDown: 'down', KeyW: 'up', KeyS: 'down', Escape: 'back', KeyE: 'ok', ...(this.turn ? { ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' } : {}) }[e.code];
       if (dir) { e.preventDefault(); if (!e.repeat || dir !== 'ok') this.nav(dir as 'up'); } else if (e.code === 'Tab') { e.preventDefault(); if (this.modal.querySelector('.book')) this.back?.(); else this.move(e.shiftKey ? -1 : 1); }
     });
   }
@@ -123,7 +129,7 @@ export class Overlay {
 
   // ---- menus
   private show(content: HTMLElement, back: (() => void) | null, clear = false) {
-    this.modal?.remove();
+    this.modal?.remove(); this.turn = null;
     this.modal = el('div', { className: `modal${clear ? ' clear' : ''}` }, content);
     this.modal.setAttribute('role', 'dialog'); this.modal.setAttribute('aria-modal', 'true');
     this.back = back;
@@ -143,7 +149,9 @@ export class Overlay {
     n.classList.add('on');
     if (n !== document.activeElement) n.focus({ preventScroll: true });
   }
-  close() { this.modal?.remove(); this.modal = null; this.back = null; this.input.menu = null; this.input.clear(); }
+  /** Turns the journal's page, while it's open. */
+  private turn: ((by: number) => void) | null = null;
+  close() { this.modal?.remove(); this.modal = null; this.turn = null; this.back = null; this.input.menu = null; this.input.clear(); }
 
   private move(by: number) {
     const f = [...this.modal!.querySelectorAll<HTMLElement>('button, input')], i = f.indexOf(document.activeElement as HTMLElement);
@@ -151,6 +159,7 @@ export class Overlay {
     audio.play('tick');
   }
   private nav(a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') {
+    if (this.turn && (a === 'left' || a === 'right')) { this.turn(a === 'left' ? -1 : 1); return; }
     const now = document.activeElement;
     if (a === 'up' || a === 'down') this.move(a === 'up' ? -1 : 1);
     else if (a === 'back') this.back?.();
@@ -206,7 +215,7 @@ export class Overlay {
   }
 
   private pages(list: Page[]) {
-    return list.flatMap((p) => [p.sketch && this.sketch(p.sketch, p.scale ?? 1.8, p.alt ?? ''), p.text && el('p', { className: 'hand', textContent: p.text })]);
+    return list.flatMap((p) => { const n = [p.sketch && this.sketch(p.sketch, p.scale ?? 1.8, p.alt ?? ''), p.text && el('p', { className: 'hand', textContent: p.text })]; if (p.fresh) n.forEach((q) => q && q.classList.add('fresh')); return n; });
   }
   private sketch(name: string, scale: number, alt: string) {
     const n = el('img', { src: `${ART}pages/${name}.png`, alt, className: 'px' });
@@ -214,10 +223,43 @@ export class Overlay {
     return n;
   }
 
-  /** Left page, right page. */
-  journal(left: Page[], right: Page[], keeps: number[], done: () => void) {
+  /** The front of the book: how far up you are, what you've worn, and what somebody small dropped. */
+  private front(o: Book): [Child[], Child[]] {
+    const map = el('canvas', { className: 'map', width: 150, height: 178 }), g = map.getContext('2d')!, ink = '#43291f', paper = '#e8d9b0', next = ROOMS.findIndex(([n]) => !o.been.includes(n)), mid = ([, x, y, w, h]: (typeof ROOMS)[number]) => [Math.round(x + w / 2), Math.round(y + h / 2)];
+    map.setAttribute('role', 'img'); map.setAttribute('aria-label', `A map of the castle, ${o.been.length} of ${ROOMS.length} places filled in`);
+    const dots = (x0: number, y0: number, x1: number, y1: number, gap: number) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i += gap) g.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1); };
+    g.fillStyle = ink;
+    ROOMS.forEach((r, i) => { if (i && o.been.includes(r[0])) { const [ax, ay] = mid(ROOMS[i - 1]), [bx, by] = mid(r); dots(ax, ay, bx, ay, 2); dots(bx, ay, bx, by, 2); } });
+    ROOMS.forEach(([n, x, y, w, h], i) => {
+      const here = n === o.here; if (!o.been.includes(n) && i !== next) return;
+      g.fillStyle = here ? '#c8574a' : paper; g.fillRect(x, y, w, h); g.fillStyle = ink;
+      if (i === next) { dots(x, y, x + w, y, 3); dots(x, y + h, x + w, y + h, 3); dots(x, y, x, y + h, 3); dots(x + w, y, x + w, y + h, 3); return; }
+      g.fillRect(x, y, w + 1, 1); g.fillRect(x, y + h, w + 1, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w, y, 1, h);
+      for (let k = 2; k < w; k += 2) g.fillRect(x + k, y + h - 1 - (k % 4 ? 1 : 0), 1, 1); // a bit of shading along the floor
+      if (n === 8 || n === 7 || n === 16) for (let k = 0; k < w; k += 6) g.fillRect(x + k, y - 2, 3, 2); // battlements
+      if (n === 6) for (let k = 0; k < 9; k++) g.fillRect(x + 4 + k, y - k, 17 - k * 2 > 0 ? 17 - k * 2 : 1, 1); // its steeple
+      if (here) { const [cx, cy] = mid([n, x, y, w, h]); g.fillStyle = '#fff4d0'; g.fillRect(cx - 1, cy - 3, 3, 3); g.fillRect(cx - 2, cy, 5, 3); g.fillRect(cx - 1, cy + 3, 1, 2); g.fillRect(cx + 1, cy + 3, 1, 2); }
+    });
+    const suit = (sheet: string, i: number) => {
+      const k = i === o.worn ? 1.5 : 0.92, u = (v: number) => `calc(var(--p) * ${v * k})`, n = el('div', { className: `px suit${i > o.worn ? ' unknown' : ''}` });
+      Object.assign(n.style, { width: u(26), height: u(50), backgroundImage: `url(${ART}hero/${sheet}.png)`, backgroundSize: `${u(896)} auto`, backgroundPosition: `${u(-33)} ${u(-24)}` }); return n;
+    };
+    return [[el('h3', { textContent: 'The way up' }), map], [el('h3', { textContent: 'What I\'ve worn' }), el('div', { className: 'suits' }, ...CLOTHES.map(suit)), el('h3', { textContent: 'What they dropped' }), el('div', { className: 'keeps' }, ...KEEPS.map((name, n) => { const q = this.px('props', `keepsake_${n}`, 1, o.keeps.includes(n) ? name : 'Not found yet'); if (!o.keeps.includes(n)) q.classList.add('unknown'); return q; }))]];
+  }
+  /** Opens at the page for where you are. A and D, or a click on either page, turns it. */
+  journal(o: Book, read: (n: number) => void, done: () => void) {
     audio.play('paper');
-    this.leaf(el('div', { className: 'book' }, el('div', { className: 'leaf' }, ...this.pages(left)), el('div', { className: 'leaf' }, ...this.pages(right), keeps.length > 0 && el('div', { className: 'keeps' }, ...[...keeps].sort().map((n) => this.px('props', `keepsake_${n}`, 1.25, KEEPS[n]))))), done);
+    const left = el('div', { className: 'leaf' }), right = el('div', { className: 'leaf' }), from = el('span', { className: 'turn back' }), to = el('span', { className: 'turn next' }), book = el('div', { className: 'book' }, left, right, from, to);
+    let at = Math.max(0, o.chapters.findIndex((c) => c.n === o.here) + 1);
+    const draw = () => {
+      const c = o.chapters[at - 1], [l, r] = c ? [[el('h3', { textContent: c.name }), ...this.pages(c.left)], this.pages(c.right)] : this.front(o), pad = this.input.device === 'pad';
+      left.replaceChildren(...l.filter((k): k is Node => !!k)); right.replaceChildren(...r.filter((k): k is Node => !!k)); right.classList.toggle('low', !!c); for (const p of [left, right]) p.classList.toggle('front', !c);
+      from.textContent = at ? (pad ? '←' : 'A') : ''; to.textContent = at < o.chapters.length ? (pad ? '→' : 'D') : '';
+      if (c) read(c.n);
+    };
+    draw(); this.show(book, done); const close = el('button', { type: 'button', className: 'main sr', textContent: 'Close', onclick: () => done() }); book.append(close); this.mark(close);
+    this.turn = (by) => { const next = Math.min(o.chapters.length, Math.max(0, at + by)); if (next === at) return; at = next; audio.play('paper'); draw(); for (const p of [left, right]) { p.classList.remove('turned'); void p.offsetWidth; p.classList.add('turned'); } };
+    this.modal!.addEventListener('click', (e) => { if (e.target === close) return; const b = book.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) done(); else this.turn?.(e.clientX < b.left + b.width / 2 ? -1 : 1); });
   }
   note(lines: string[], back: string, done: () => void) {
     audio.play('paper');

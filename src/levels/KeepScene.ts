@@ -15,12 +15,14 @@ const F = L.floor, G = L.glass, LEFT = 1064, RIGHT = 1650;
 export class Keep extends Room {
   private mirrors: Im[] = []; private cloth!: Im; private eyes!: Record<Eye, Im>; private lit: Record<Eye, number> = { case: 0, gate1: 0, gate2: 0 }; private case_!: Im; private gate1!: Im; private gate2!: HeldGate; private pane!: Im;
   private rays!: Rays; private beams: Ray[] = []; private twin!: Phaser.GameObjects.Sprite; private tint!: Phaser.GameObjects.Rectangle;
-  private shade!: Foe; private bolts!: Bolts; private mind: 'off' | 'still' | 'move' | 'aim' | 'shoot' | 'gone' = 'off'; private t = 0; private shots = 0; private side = 1; private hum = 0; private stare = 0;
+  private shade!: Foe; private bolts!: Bolts; private mind: 'off' | 'still' | 'move' | 'aim' | 'shoot' | 'gone' = 'off'; private t = 0; private shots = 0; private side = 1; private hum = 0;
+  /** Where the reflection has got to on its own, once it stops being one. */
+  private loner: { x: number; to: number; pose: [string, number] | 'run' | 'idle'; dark: boolean } | null = null; private past: { key: string; frame: string; flip: boolean; x: number; y: number }[] = []; private cracks!: Phaser.GameObjects.Graphics; private met = false; private thrown = false;
 
   constructor() { super(LEVEL); }
 
   protected build() {
-    Object.assign(this, { mirrors: [], lit: { case: 0, gate1: 0, gate2: 0 }, beams: [], mind: 'off', t: 0, shots: 0, side: 1, hum: 0, stare: 0 });
+    Object.assign(this, { mirrors: [], lit: { case: 0, gate1: 0, gate2: 0 }, beams: [], mind: 'off', t: 0, shots: 0, side: 1, hum: 0, loner: null, past: [], met: false, thrown: false });
     const s = () => this.s;
     for (const x of [60, 220, 560, 700, 960, 1100, 1300, 2 * G - 1300, 2 * G - 1100]) this.put('column_0', x, F, 3);
     for (const x of [270, 740, 1200, 2 * G - 1200]) this.add.sprite(x, 126, 'props', 'banner_0').setOrigin(0.5, 1).setDepth(3).setLighting(true).play('p-banner');
@@ -35,7 +37,7 @@ export class Keep extends Room {
     this.case_ = this.put('shieldcase_0', L.shield, F, 6); this.gate1 = this.put('gate_0', L.gate1, F, 8); this.gate2 = { im: this.put('gate_0', L.gate2, F, 8), id: 'gate2', x: L.gate2, k: 0, late: 0 };
     this.put('portrait_0', L.portrait, 172, 4); this.light(L.portrait, 130, 90, 0xffe0b0, 1.4, 22); this.put('paper_0', L.sign, 184);
     this.block('gate1', L.gate1 - 7, F - 64, 14, 64); this.block('gate2', L.gate2 - 7, F - 64, 14, 64); this.block('glass', G - 7, 32, 14, 192);
-    this.pane = this.put('glass_0', G, F, 24, false); this.tint = this.add.rectangle(G, 32, 1728 - G, 192, 0x2a3c8c, 0.3).setOrigin(0).setDepth(23);
+    this.pane = this.put('glass_0', G, F, 24, false); this.cracks = this.add.graphics().setDepth(25); this.tint = this.add.rectangle(G, 32, 1728 - G, 192, 0x2a3c8c, 0.3).setOrigin(0).setDepth(23);
     this.put('arch_1', L.exit, F, 4).setVisible(false).setName('way'); this.light(L.exit, F - 30, 110, 0xffe0a0, 1.2, 20);
     this.twin = this.add.sprite(0, 0, `hero-${this.sheet()}`).setDepth(18).setTint(0x9ab0e8).setLighting(true);
     this.shade = new Foe(this, 'shade', G + 100, F, this.meta.anims); this.shade.hidden = true; this.bolts = new Bolts(this); this.rays = new Rays(this);
@@ -66,7 +68,7 @@ export class Keep extends Room {
     audio.setLayer(s.shield ? 2 : 1);
   }
   private shatter(quiet: boolean) {
-    this.pane.setFrame('glass_1'); this.tint.setVisible(false); this.unblock('glass'); (this.children.getByName('way') as Im).setVisible(true);
+    this.cracks.clear(); this.loner = null; this.pane.setFrame('glass_1'); this.tint.setVisible(false); this.unblock('glass'); (this.children.getByName('way') as Im).setVisible(true);
     if (quiet) return;
     audio.play('shatter'); audio.play('slam'); this.hold = 0.1; this.trauma.add(0.8); this.hud.flash(0.45);
     const p = this.add.particles(0, 0, 'props', { frame: ['shard_0', 'shard_1', 'shard_2'], emitting: false, lifespan: 1300, speedX: { min: -260, max: 120 }, speedY: { min: -160, max: 60 }, gravityY: 480, rotate: { min: 0, max: 360 }, alpha: { values: [1, 1, 0] }, ...this.loose } as never).setDepth(31);
@@ -74,11 +76,11 @@ export class Keep extends Room {
     this.time.delayedCall(1500, () => p.destroy());
   }
 
-  protected look() { const b = this.body, up = this.mind === 'still' ? 90 : this.fighting ? Phaser.Math.Clamp(this.shade.x - b.x, -90, 90) * 0.6 : this.facing * 24; return { x: b.x + up, y: F - 60 }; }
+  protected look() { const b = this.body, up = this.s.in3 && !this.s.woke ? Phaser.Math.Clamp((b.x - 1110) * 1.2, 24, 104) : this.fighting ? Phaser.Math.Clamp(this.shade.x - b.x, -90, 90) * 0.6 : this.facing * 24; return { x: b.x + up, y: F - 60 }; }
   protected lesson(): Tip[] {
     const s = this.s, b = this.body;
     if (s.shield && !s.gate1 && b.x > 134 && b.x < 316) return this.gearNow === 'shield' ? (this.braced === null ? this.overHead(this.keys.autoAim ? 'Hold F' : 'Hold') : []) : this.overHead('6');
-    if (this.fighting && !s.hits && this.gearNow !== 'shield') return this.overHead('6');
+    if (this.fighting && !s.hits) { if (this.gearNow !== 'shield') return this.overHead('6'); if (this.mind === 'aim' && this.braced === null) return this.overHead(this.keys.autoAim ? 'Hold F' : 'Hold'); }
     return [];
   }
 
@@ -90,7 +92,7 @@ export class Keep extends Room {
       audio.play('light'); this.eyes.gate1.setFrame('crystal_1'); this.trauma.add(0.35); this.flash(L.eyes.gate1.x, L.eyes.gate1.y, 4, 0xffe0a0); this.time.delayedCall(300, () => this.raise(this.gate1, 'gate1'));
     } else if (e === 'face') this.entry();
     else if (e === 'through') { this.dismiss(true); audio.play('clang'); } else if (e === 'woke') {
-      this.mind = 'still'; this.t = 0; this.body.vx = 0; audio.setLayer(0); this.stare = this.body.x;
+      this.mind = 'still'; this.t = 0; this.body.vx = 0; audio.setLayer(0); this.parting();
     } else if (e === 'struck') { audio.play('clash'); this.hold = 0.09; this.trauma.add(0.6); this.flash(this.shade.x, F - 24, 5, 0xffe0a0); this.sparks.explode(40, this.shade.x, F - 24); this.hud.boss(1 - (this.s.hits as number) / SHADE_HITS); this.vanish(); } else if (e === 'broken') {
       this.mind = 'off'; this.shade.hidden = true; this.bolts.clear(); this.hearts = null; this.hud.health(null); this.hud.boss(null); this.hud.flash(0.5); audio.play('shatter'); audio.play('burst'); this.trauma.add(0.7); audio.song(); audio.setLayer(2); (this.children.getByName('way') as Im).setVisible(true);
       this.time.delayedCall(1300, () => this.say('One of us had to go.'));
@@ -98,7 +100,7 @@ export class Keep extends Room {
       this.mind = 'off'; this.shade.hidden = true; this.bolts.clear(); this.hearts = null;
       if (this.mode !== 'play') return;
       this.hud.health(null); this.hud.boss(null); audio.song(); audio.setLayer(2);
-      this.respawn(1070, F, () => { this.pane.setFrame('glass_0'); this.tint.setVisible(true); this.block('glass', G - 7, 32, 14, 192); (this.children.getByName('way') as Im).setVisible(false); });
+      this.respawn(1070, F, () => { this.loner = null; this.past = []; this.cracks.clear(); this.pane.setFrame('glass_0'); this.tint.setVisible(true); this.block('glass', G - 7, 32, 14, 192); (this.children.getByName('way') as Im).setVisible(false); });
     } else if (e === 'level:complete') { audio.play('light'); this.finish(800, { walk: 1 }); }
   }
   protected downed() { this.machine.send('downed'); }
@@ -119,6 +121,8 @@ export class Keep extends Room {
     }
     if (shields.length && (this.hum -= STEP) <= 0) { this.hum = 0.5; for (const r of this.beams) if (r.points.length > 2) this.embers.emitParticleAt(...r.points[1], 2); }
     if (awake && s.in3 && !s.broken && this.mind === 'off' && b.x > L.wake) this.machine.send('wake');
+    const h = this.hero; this.past.unshift({ key: h.texture.key, frame: h.frame.name, flip: h.flipX, x: h.x, y: h.y }); this.past.length = Math.min(this.past.length, 40);
+    if (this.loner) { const q = this.loner, d = q.to - q.x; if (Math.abs(d) > 1) q.x += Math.sign(d) * 58 * STEP; else if (q.pose === 'run') q.pose = 'idle'; }
     if (this.mind !== 'off') this.think();
     this.shade.step();
     this.bolts.step((q) => {
@@ -132,16 +136,41 @@ export class Keep extends Room {
     if (awake && s.broken && b.x > L.exit - 6) this.machine.send('escape');
   }
 
+  /** One more crack in the pane, from where its fist lands. */
+  private knock(n: number) {
+    const y = F - 32, far = [34, 84, 170][n], g = this.cracks; audio.play('ward'); audio.play('slam'); this.trauma.add(0.3 + n * 0.15); this.sparks.explode(8 + n * 8, G + 4, y); this.flash(G, y, 3, 0xb48cf0);
+    if (this.loner) this.loner.pose = ['attack', 4]; this.time.delayedCall(190, () => { if (this.loner) this.loner.pose = ['attack', 1]; });
+    for (const dir of [-1, 1]) { let x = G, at = y; g.lineStyle(1, 0xf4ecff, 0.95).beginPath().moveTo(x, at); while (Math.abs(at - y) < far && at > 36 && at < F - 2) { at += dir * Phaser.Math.Between(5, 11); x = G + Phaser.Math.Between(-6, 6); g.lineTo(x, at); if (Math.random() < 0.5) g.lineTo(x + Phaser.Math.Between(-13, 13), at + dir * 6).moveTo(x, at); } g.strokePath(); }
+  }
+  /** It falls behind you, then it stops being you at all. You get to see all of that before it can hurt you. */
+  private parting() {
+    const again = this.met, from = this.body.x; this.met = true; this.thrown = again; this.posed = 'idle'; this.facing = 1;
+    this.loner = { x: 2 * G - from, to: G + 27, pose: 'run', dark: again };
+    const out: [number, () => void][] = [
+      [0, () => { this.shatter(false); (this.children.getByName('way') as Im).setVisible(false); const q = this.shade; q.put(G + 20); q.hidden = false; q.facing = -1; q.vx = -64; q.pose = 'run'; audio.song('mirror'); }],
+      [0.6, () => { this.shade.vx = 0; this.shade.pose = 'idle'; }], [again ? 0.7 : 1.1, () => {}],
+    ];
+    const first: [number, () => void][] = [
+      [1.3, () => { if (!this.skipping) this.say('I stopped. It didn\'t.'); }],
+      // You back off. It stays where it is.
+      [2.9, () => { this.posed = null; this.stroll = -1; }], [3.25, () => { this.stroll = 0; this.facing = 1; this.posed = 'idle'; }],
+      [3.7, () => { if (this.loner) { this.loner.dark = true; this.loner.pose = 'idle'; } audio.play('dark'); audio.play('inhale'); this.flash(G + 30, F - 30, 4, 0xa060ff); this.trauma.add(0.2); }],
+      [4.1, () => { if (!this.skipping) this.sayFrom('You said you\'d stay down there.', () => [G + 30, F - 52]); }],
+      [6.3, () => { if (this.loner) this.loner.pose = ['attack', 1]; }], [6.6, () => this.knock(0)], [7.2, () => this.knock(1)], [7.8, () => this.knock(2)],
+    ];
+    const short: [number, () => void][] = [[0.7, () => this.knock(0)], [1, () => this.knock(1)], [1.3, () => this.knock(2)]];
+    this.cut([...(again ? short : first), ...out.map(([t, f]): [number, () => void] => [t + (again ? 1.7 : 8.4), f])], {
+      eye: () => ({ x: G - 6, y: F - 60 }),
+      end: () => { const q = this.shade; q.vx = 0; q.hidden = false; this.heal(); this.hud.boss(1); if (audio.playing !== 'mirror') audio.song('mirror'); this.mind = 'move'; this.t = again ? -0.3 : -0.8; this.side = 1; },
+    });
+  }
+
   private vanish() { this.puff(this.shade.x, F - 20); this.shade.hidden = true; this.shade.vx = 0; this.mind = 'gone'; this.t = 0; this.side = -this.side; }
   /** What the other one wants. It never throws while the shield is up: it waits for you to drop it. */
   private think() {
-    const q = this.shade, b = this.body, hits = this.s.hits as number, warn = 0.8 - hits * 0.09;
+    const q = this.shade, b = this.body, hits = this.s.hits as number, warn = this.thrown ? 0.8 - hits * 0.09 : 1.5; // the first one is slow, so there's time to work out what it is
     this.t += STEP;
-    if (this.mind === 'still') {
-      if (this.t > 0.5 && this.t < 0.52) this.say('It\'s stopped copying me.');
-      if (this.t < 2.2) { b.x = Math.min(b.x, this.stare + 40); return; }
-      q.put(2 * G - this.stare); q.hidden = false; q.facing = -1; this.shatter(false); (this.children.getByName('way') as Im).setVisible(false); this.heal(); this.hud.boss(1); audio.song('mirror'); this.mind = 'move'; this.t = 0; this.side = 1; return;
-    }
+    if (this.mind === 'still') return;
     const goal = Phaser.Math.Clamp(b.x + this.side * 170, LEFT, RIGHT), d = goal - q.x;
     if (this.mind === 'gone') { if (this.t > 0.7) { if (Math.abs(goal - b.x) < 90) this.side = -this.side; q.put(Phaser.Math.Clamp(b.x + this.side * 170, LEFT, RIGHT)); q.hidden = false; this.puff(q.x, F - 20); audio.play('dark'); this.mind = 'move'; this.t = 0; } return; }
     q.facing = Math.sign(b.x - q.x) || q.facing;
@@ -158,15 +187,20 @@ export class Keep extends Room {
   }
   private shoot() {
     const q = this.shade, v = 190 + (this.s.hits as number) * 22, y = F - 24, dx = this.body.x - q.x, dy = this.body.y - 20 - y, d = Math.hypot(dx, dy) || 1;
-    this.shots--; audio.play('dark'); this.trauma.add(0.15); this.bolts.fire(q.x + q.facing * 16, y, (dx / d) * v, (dy / d) * v);
+    this.shots--; this.thrown = true; audio.play('dark'); this.trauma.add(0.15); this.bolts.fire(q.x + q.facing * 16, y, (dx / d) * v, (dy / d) * v);
   }
 
   protected frame(alpha: number) {
     this.rays.draw(this.beams, this.clock);
     // The reflection: your own sprite, the other way round, on the far side of the glass.
-    const h = this.hero, whole = this.pane.frame.name === 'glass_0', x = this.mind === 'still' ? 2 * G - this.stare : 2 * G - h.x;
-    this.twin.setVisible(whole && x < 1728 && h.x > 1060);
-    if (this.twin.visible) { const left = !h.flipX; if (this.mind !== 'still') this.twin.setTexture(h.texture.key, h.frame.name).setFlipX(left).setY(h.y); else this.twin.setTexture('hero-shade', Math.floor(this.clock * 7) % 6).setFlipX(true).setTint(0xffffff).setY(F); this.twin.setOrigin(this.twin.flipX ? 1 - 46 / 112 : 46 / 112, 72 / 80).setX(Math.round(x)); if (this.mind !== 'still') this.twin.setTint(0x9ab0e8); }
+    // The nearer you get, the later it is.
+    const t = this.twin, whole = this.pane.frame.name === 'glass_0', q = this.loner, row = (name: string) => this.meta.anims[name].row * this.meta.columns, late = Math.round(Phaser.Math.Clamp((this.body.x - 1235) / 95, 0, 1) * 26), p = this.past[Math.min(late, this.past.length - 1)];
+    t.setVisible(whole && this.body.x > 1060 && (!!q || (!!p && 2 * G - p.x < 1728)));
+    if (t.visible && q) {
+      const f = q.pose === 'run' ? row('run') + (Math.floor(this.clock * 9) % 8) : q.pose === 'idle' ? row('idle') + (Math.floor(this.clock * 6) % 6) : row(q.pose[0]) + q.pose[1];
+      t.setTexture(q.dark ? 'hero-shade' : `hero-${super.sheet()}`, f).setFlipX(true).setTint(q.dark ? 0xffffff : 0x9ab0e8).setPosition(Math.round(q.x), F);
+    } else if (t.visible) t.setTexture(p.key, p.frame).setFlipX(!p.flip).setTint(0x9ab0e8).setPosition(Math.round(2 * G - p.x), p.y);
+    t.setOrigin(t.flipX ? 1 - 46 / 112 : 46 / 112, 72 / 80);
     this.shade.draw(alpha); this.bolts.draw(this.clock);
   }
 }

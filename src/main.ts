@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import './ui/style.css';
 import { audio } from './core/audio.ts';
 import { Input } from './core/input.ts';
-import { keepWholeZoom, VIEW_H, VIEW_W, wholeZoom } from './core/pixelScale.ts';
-import { reached } from './core/settings.ts';
+import { fillZoom, keepFilled, VIEW_H, VIEW_W } from './core/pixelScale.ts';
+import { reached, tryOut } from './core/settings.ts';
 import { LEVELS } from './levels/index.ts';
 import { Hud } from './ui/Hud.ts';
 import { Overlay } from './ui/overlay.ts';
@@ -16,7 +16,9 @@ async function start() {
   await Promise.all([document.fonts.load("20px 'Jersey 15'"), document.fonts.load("20px 'Jacquard 24'"), document.fonts.load("600 20px 'Caveat'")]).catch(() => {});
   const levels = LEVELS.map((L) => new L());
   // The first scene in the list is the one that opens, behind the title.
-  const asked = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('level')) : 0;
+  const query = new URLSearchParams(location.search), king = import.meta.env.DEV && query.has('king'), asked = !import.meta.env.DEV ? 0 : king ? 8 : Number(query.get('level'));
+  // Straight to the last fight, dressed for it. Your own save is left alone.
+  if (king) tryOut(8, { ...levels.find((l) => l.def.n === 8)!.def.puzzle.initial, blows: 2, clasp: true, orbs: true, lifted: true, ring: true, curtain: true, light: true, doors: true, fire: true, joined: true, weld: 3, spark: true, dawn: true });
   const first = levels.find((l) => l.def.n === (asked || reached().current)) ?? levels[0];
   const scenes = bench ? await import('./techtest/scenes.ts').then((m) => m.scenes) : [first, ...levels.filter((l) => l !== first), new Hud()];
   const input = new Input(stage, { w: VIEW_W, h: VIEW_H });
@@ -29,11 +31,11 @@ async function start() {
     audio: { noAudio: true }, // sound is synthesised in core/audio.ts
     input: { keyboard: bench, mouse: bench, touch: false, gamepad: false },
     render: { maxLights: 10, powerPreference: 'high-performance' },
-    scale: { mode: Phaser.Scale.NONE, width: VIEW_W, height: VIEW_H, zoom: wholeZoom() },
+    scale: { mode: Phaser.Scale.NONE, width: VIEW_W, height: VIEW_H, zoom: fillZoom() },
     scene: scenes,
-    callbacks: { preBoot: (g) => { if (!bench) { g.registry.set('input', input); g.registry.set('ui', new Overlay(stage, input)); g.registry.set('places', levels.map((l) => ({ n: l.def.n, key: l.def.key, name: l.def.name }))); g.registry.set('levels', levels.map((l) => l.def.key)); g.registry.set('play', asked > 0); } } },
+    callbacks: { preBoot: (g) => { if (!bench) { g.registry.set('input', input); g.registry.set('ui', new Overlay(stage, input)); g.registry.set('places', levels.map((l) => ({ n: l.def.n, key: l.def.key, name: l.def.name, journal: l.def.journal }))); g.registry.set('levels', levels.map((l) => l.def.key)); g.registry.set('play', asked > 0); } } },
   });
-  keepWholeZoom(game, stage);
+  keepFilled(game, stage);
   for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => audio.unlock());
   if (bench || import.meta.env.DEV) {
     const { startMeter } = await import('./techtest/meter.ts');

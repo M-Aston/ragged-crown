@@ -57,6 +57,7 @@ export const LEVEL: LevelDef = {
   journal: [
     { when: (s) => !!s.note, page: 'left', entry: { sketch: 'sk_crate', scale: 1.7, alt: 'A crate coming down on a plate as the water drops' } },
     { when: (s) => !!s.note, page: 'left', entry: { text: 'Grille opens with weight on the plate.' } },
-    { when: (s) => !!s.note, page: 'right', entry: { text: 'Cap on the well pipe is cracked. Nobody stand on it!' } },
+    { when: (s) => !!s.note, page: 'right', entry: { text: '"Cap on the well pipe is cracked. Nobody stand on it!"' } },
+    { when: (s) => !!s.boots, page: 'right', entry: { text: 'Iron boots. Someone walked along the bottom down here, on purpose.' } },
   ],
 };

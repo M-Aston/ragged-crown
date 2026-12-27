@@ -92,7 +92,7 @@ test('levels 5 to 8: nothing that matters can be skipped', () => {
   needs(library.PUZZLE, 'burn:web', 'hit:case', 'use:moon', 'use:crown', 'hold:a', 'hold:b', 'hold:c');
   needs(chapel.PUZZLE, 'take:spear', 'zap:orb1', 'zap:orb2', 'ring:0', 'ring:1', 'ring:2', 'ring:3', 'zap:h0', 'zap:h1');
   needs(keep.PUZZLE, 'burn:cloth', 'turn:a', 'turn:b', 'turn:c', 'take:shield', 'light:gate1', 'parry');
-  needs(throne.PUZZLE, 'burn:clasp', 'hit:clasp', 'zap:0', 'zap:1', 'stomp', 'pull:ring', 'burn:curtain', 'light:eye', 'take:dawn', 'fallen');
+  needs(throne.PUZZLE, 'burn:clasp', 'hit:clasp', 'zap:0', 'zap:1', 'stomp', 'pull:ring', 'burn:curtain', 'light:eye', 'burn:sword', 'pull:tip', 'hit:sword', 'zap:sword', 'take:dawn', 'fallen');
 });
 
 test('throne: both endings can be reached, whichever seal is broken first', () => {
@@ -187,4 +187,19 @@ test('passages: rings are out of reach by hand and in reach of the chain; plates
     if (q.kind === 'eye') assert.equal(glare(p.map, p.sun![0], q), 'eye');
   }
   assert.ok(DUEL.right - DUEL.left > 600);
+});
+
+test('throne: there is no way past the sword without the sword', () => {
+  const T = throne.LAYOUT;
+  assert.ok(T.slab > T.doors + 40 && T.inner > T.altar && T.start > T.inner);
+  for (let y = 2; y < 8; y++) assert.equal(T.map[y][Math.floor(T.inner / 16)], '#', 'the wall over the inner door');
+  for (const s of explore(throne.PUZZLE).seen.values()) if (s.fight || s.king) assert.ok(s.dawn && s.spark && s.weld === 3, id(s));
+});
+
+test('the journal: every place has something to write down, and every drawing exists', () => {
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES]) {
+    assert.ok(l.journal.length, l.name);
+    assert.ok(wins(l.puzzle).some((end) => l.journal.every((j) => j.when(end))), l.name);
+    for (const j of l.journal) if (j.entry.sketch) assert.ok(existsSync(new URL(`../public/assets/pages/${j.entry.sketch}.png`, import.meta.url)), j.entry.sketch);
+  }
 });

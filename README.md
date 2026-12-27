@@ -3,7 +3,7 @@
 A side-view pixel-art escape-room adventure for the browser. Design: [docs/GDD.md](docs/GDD.md).
 
     npm install
-    npm run dev      # play at http://localhost:5173 (add ?level=3 to start somewhere)
+    npm run dev      # play at http://localhost:5173 (add ?level=3 to start somewhere, or ?king for the last fight)
     npm run art      # rebuild every sprite sheet (Python with numpy, scipy and Pillow)
     npm test         # puzzle rules and movement
     npm run build    # type-check, tests and production build

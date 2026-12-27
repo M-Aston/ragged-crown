@@ -398,5 +398,49 @@ def coldfire():
     return out
 
 
+def reforge():
+    """The king's sword on its slab. 0 cold and in two, 1 hot and in two, 2 to 4 pushed together with fewer cracks each time, 5 whole and cold, 6 awake, 7 gone."""
+    out = []
+    for k in range(8):
+        c = Canvas(96, 62)
+        c.part(c.poly([(20, 40), (76, 40), (70, 62), (26, 62)], 4), MARBLE, bias=-.5); c.part(c.rect(8, 33, 80, 8, 3), MARBLE); c.part(c.rect(14, 41, 68, 3, 1), G, bias=-.2)
+        for x in (24, 48, 72):
+            c.part(c.ell((x, 37), 1.8, 1.8), G, bias=.6)
+        for x in (12, 84):  # something for it to lie on
+            c.part(c.rect(x - 3, 27, 6, 7, 1.5), I, bias=.5)
+        if k == 7:
+            out.append(c); continue
+        hot, whole = 1 <= k <= 4, k >= 2
+        rp = R['fire'] if hot else R['dawn'] if k == 6 else ST
+        y, gap = 24, 0 if whole else 9
+        blade = lambda pts, b=.4: c.part(c.poly(pts, 2.2), rp, bias=b - (1.1 if hot else 0), gloss=not hot)
+        if whole:
+            blade([(24, y - 3), (80, y - 2.6), (87, y), (80, y + 2.6), (24, y + 3)])
+        else:
+            blade([(20, y - 3), (46, y - 3), (43, y - 1), (47, y + 1), (42, y + 3), (20, y + 3)])
+            blade([(48 + gap, y - 1), (52 + gap, y + 1), (48 + gap, y + 3), (52 + gap, y + 5), (76, y + 4.4), (83, y + 2), (76, y - .6), (52 + gap, y - 1)])
+        x0 = 24 if whole else 20
+        c.part(c.cap((x0 - 14, y), (x0 - 4, y), 1.6), R['leather'], bias=.3); c.part(c.ell((x0 - 15, y), 2.6, 2.6), G, gloss=True, bias=.3); c.part(c.cap((x0 - 1, y - 7), (x0 - 1, y + 7), 1.7), G, gloss=True, bias=.2)
+        for i in range(max(0, 5 - k) if whole else 0):  # what's left to close
+            x = 49 + i * 5
+            c.line((x, y - 3), (x - 2, y), INK); c.line((x - 2, y), (x + 1, y + 3), INK)
+        if k == 6:
+            c.line((27, y), (80, y), tuple(R['fire'][3]))
+            for x in range(30, 80, 8):
+                c.px(x, y - 1, tuple(R['fire'][4]))
+        out.append(c)
+    return out
+
+
+def longtablet():
+    """Room for four pictures in a row."""
+    c = Canvas(126, 34)
+    c.part(c.rect(1, 1, 124, 32, 4), MARBLE, bias=-.7)
+    for x in (32, 63, 94):
+        for d in range(3):
+            c.px(x + d - 1, 15 + d, tuple(MARBLE[4])); c.px(x + d - 1, 19 - d, tuple(MARBLE[4]))
+    return [c]
+
+
 ALL = dict(coldfire=coldfire, gatekey=gatekey, blanks=blanks, bin=bin_, heap=heap, kingstat=kingstat, stonehead=stonehead, kneeler=kneeler, armstand=armstand, rack=rack, slab=slab, merlon=merlon, gargoyle=gargoyle, grave=grave, tree=tree,
-           flower=flower, fence=fence, gatehouse=gatehouse, child=child, keepsake=keepsake, saga=saga)
+           flower=flower, fence=fence, gatehouse=gatehouse, child=child, keepsake=keepsake, saga=saga, reforge=reforge, longtablet=longtablet)

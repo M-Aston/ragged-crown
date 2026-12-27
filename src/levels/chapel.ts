@@ -57,5 +57,6 @@ export const LEVEL: LevelDef = {
   journal: [
     { when: (s) => !!s.hymn, page: 'left', entry: { sketch: 'sk_hymn', scale: 1.8, alt: 'Four bells in a row: smallest, biggest, second smallest, second biggest' } },
     { when: (s) => !!s.hymn, page: 'left', entry: { text: 'The hymn for storms.' } },
+    { when: (s) => !!s.spear, page: 'right', entry: { text: 'The saint had a spear. I\'ve got it now. I don\'t think the saint minded.' } },
   ],
 };

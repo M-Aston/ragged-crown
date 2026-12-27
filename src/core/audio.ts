@@ -1,4 +1,4 @@
-import { SCORES, type Part, type ScoreName } from './score.ts';
+import { SCORES, type Part, type Score, type ScoreName } from './score.ts';
 import { settings } from './settings.ts';
 
 /** Every sound is synthesised, so there is nothing to download. Names are what happened, not what plays. */
@@ -161,6 +161,8 @@ class Sound {
     echo: () => { [990, 660, 495, 330].forEach((f, i) => this.tone(f, 0.5, { vol: 0.05, at: i * 0.07, attack: 0.02, wet: 0.9 })); this.noise(0.5, 3000, 700, { vol: 0.04, filter: 'bandpass', q: 3, attack: 0.1, wet: 0.7 }); },
     vanish: () => this.tone(660, 0.4, { vol: 0.05, slide: 220, wet: 0.8 }),
     zap: () => { for (let i = 0; i < 6; i++) this.noise(0.05, rnd(2500, 6000), 900, { vol: 0.16, filter: 'bandpass', q: 1.5, at: i * 0.028 }); this.tone(110, 0.25, { type: 'sawtooth', vol: 0.06, slide: 55 }); this.tone(1900, 0.12, { type: 'square', vol: 0.012, slide: 300 }); },
+    // Current running through something big: a hum with spits in it.
+    live: () => { [100, 200.8, 301].forEach((f, i) => this.tone(f, 1.3, { type: 'sawtooth', vol: 0.03 / (1 + i), attack: 0.02, wet: 0.3 })); for (let i = 0; i < 16; i++) this.noise(rnd(0.015, 0.04), rnd(3000, 7000), 1200, { vol: rnd(0.04, 0.12), filter: 'bandpass', q: 1.6, at: rnd(0, 1.15) }); },
     thunder: (n) => { const k = n ? 0.3 : 1; this.noise(0.12, 5000, 700, { vol: 0.35 * k, wet: 0.6 }); this.tone(48, 1.4, { vol: 0.6 * k, slide: 22, at: 0.04 }); this.noise(2.2, 700, 60, { vol: 0.4 * k, at: 0.05, attack: 0.04, wet: 0.8 }); },
     crackle: () => { for (let i = 0; i < 5; i++) this.noise(0.02, 4500, 1800, { vol: 0.05, at: rnd(0, 0.4), filter: 'bandpass', q: 2 }); },
     charged: () => { this.tone(520, 0.6, { type: 'triangle', vol: 0.07, slide: 780, attack: 0.02, wet: 0.6 }); this.tone(1040, 0.4, { vol: 0.03, at: 0.1, wet: 0.7 }); },
@@ -171,6 +173,17 @@ class Sound {
     parry: () => { this.metal(980, 0.5, 0.16); this.tone(1480, 0.5, { type: 'triangle', vol: 0.07, wet: 0.5 }); },
     hurt: () => { this.tone(180, 0.2, { type: 'triangle', vol: 0.25, slide: 80 }); this.noise(0.14, 1200, 300, { vol: 0.2 }); },
     dark: () => { this.tone(196, 0.4, { type: 'sawtooth', vol: 0.045, slide: 92, wet: 0.6 }); this.noise(0.3, 900, 300, { vol: 0.12, wet: 0.4 }); },
+    // Six ways of saying what the king is about to do. A blade dragged on stone, a growl, a bright whine, a bell under the floor, a breath going backwards, a horn.
+    tell: (n) => [
+      () => { this.noise(0.7, 2400, 1100, { vol: 0.13, filter: 'bandpass', q: 4, attack: 0.1, wet: 0.2 }); this.tone(1180, 0.6, { type: 'sawtooth', vol: 0.012, slide: 860, attack: 0.1 }); },
+      () => { this.tone(52, 0.65, { type: 'sawtooth', vol: 0.12, slide: 118, attack: 0.1, wet: 0.3 }); this.tone(55, 0.6, { type: 'sawtooth', vol: 0.09, slide: 112, attack: 0.1 }); },
+      () => { [622, 659].forEach((f) => this.tone(f, 0.6, { type: 'triangle', vol: 0.05, slide: f * 1.5, attack: 0.25, wet: 0.7 })); },
+      () => { [58, 116, 160, 247].forEach((f, i) => this.tone(f, 2 / (1 + i * 0.5), { vol: 0.34 / (1 + i * 1.4), wet: 0.6 })); },
+      () => { this.noise(0.55, 700, 4200, { vol: 0.12, filter: 'bandpass', q: 1.5, attack: 0.48, wet: 0.7 }); },
+      () => { [55, 58.3, 82.4, 110].forEach((f, i) => this.tone(f, 1.5, { type: 'sawtooth', vol: 0.06 / (1 + i * 0.4), attack: 0.12, wet: 0.7 })); },
+    ][n]?.(),
+    thorn: (n) => { if (n) { this.noise(0.14, 5200, 900, { vol: 0.24, wet: 0.2 }); this.metal(420, 0.35, 0.09); this.tone(84, 0.22, { vol: 0.4, slide: 36 }); } else { this.tone(70, 0.5, { type: 'sawtooth', vol: 0.03, slide: 96, attack: 0.1 }); this.noise(0.4, 300, 700, { vol: 0.07, attack: 0.2 }); } },
+    crush: () => { this.tone(46, 1.8, { vol: 0.95, slide: 18 }); this.noise(1.4, 2600, 60, { vol: 0.5, wet: 0.8 }); this.metal(73, 2.4, 0.2, 0, 0.8); this.noise(0.05, 7000, 2000, { vol: 0.25 }); },
     gather: () => { this.tone(92, 0.7, { type: 'sawtooth', vol: 0.035, slide: 210, attack: 0.3, wet: 0.5 }); },
     // Something enormous getting to its feet, and a breath drawn in before a blow.
     loom: () => { this.tone(41, 2.6, { type: 'sawtooth', vol: 0.12, slide: 62, attack: 0.7, wet: 0.8 }); this.tone(36.7, 2.8, { vol: 0.5, attack: 0.5 }); [110, 116.5, 155.6].forEach((f) => this.tone(f, 2.4, { type: 'sawtooth', vol: 0.02, slide: f * 1.12, attack: 0.9, wet: 0.9 })); this.noise(2.2, 160, 900, { vol: 0.12, attack: 1.2, wet: 0.7 }); },
@@ -216,8 +229,15 @@ class Sound {
     this.songName = name;
     if (!this.ctx || !this.band) return;
     const t = this.ctx.currentTime;
-    this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(name ? 1 : 0, t, name ? 0.05 : 0.7);
+    this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(name ? this.level : 0, t, name ? 0.05 : 0.7);
     this.at8 = bar * 16; this.nextAt = t + 0.03;
+  }
+  /** How loud the piece that's playing should sit. */
+  private get level() { return (this.songName in SCORES && (SCORES[this.songName as ScoreName] as Score).vol) || 1; }
+  /** Pulls the music down for a moment, so whatever is about to happen can be heard coming. */
+  duck(seconds: number, to = 0.4) {
+    if (!this.ctx || !this.band || !this.songName) return;
+    const t = this.ctx.currentTime, g = this.band.gain; g.cancelScheduledValues(t); g.setTargetAtTime(this.level * to, t, 0.06); g.setTargetAtTime(this.level, t + seconds, 0.25);
   }
   /** Plays whatever falls due in the next moment. Looks ahead, so a busy frame never drops a beat. */
   private perform() {
@@ -299,7 +319,7 @@ class Sound {
     for (const [f, v] of [[73.4, 0.1], [73.9, 0.08], [110, 0.05]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.value = v; o.connect(g).connect(low); o.start(); }
     const loop = (freq: number, q: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.hiss; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; s.connect(f).connect(g).connect(this.sfx); s.start(); return { f, g }; };
     const w = loop(420, 2.4); w.g.gain.value = 0.008; this.wind = w.g;
-    const p = loop(2400, 0.4); p.g.gain.value = 0; this.wet = p.g; this.band = c.createGain(); this.band.gain.value = this.songName ? 1 : 0; this.band.connect(this.music); this.nextAt = 0;
+    const p = loop(2400, 0.4); p.g.gain.value = 0; this.wet = p.g; this.band = c.createGain(); this.band.gain.value = this.songName ? this.level : 0; this.band.connect(this.music); this.nextAt = 0;
     this.hall = c.createConvolver(); this.hall.buffer = this.echo.buffer; const far = c.createGain(); far.gain.value = 0.55; this.hall.connect(far).connect(this.band);
     if (!this.live) return;
     clearInterval(this.beatTimer); this.beatTimer = window.setInterval(() => { if (!document.hidden) this.perform(); }, 60);

@@ -37,13 +37,14 @@ function rulesFor(parts: Part[], exit: { x: number; y: number }): Puzzle {
     hints: [...parts.map((p) => ({ when: { [p.id]: false }, focus: [p.x, p.y - 24] as At, lines: p.hint })), { when: { out: false }, focus: [exit.x, exit.y - 24], lines: ['Nothing\'s in the way now.', 'Keep going.', 'The way out is at the far end.'] }],
   };
 }
-type Rough = Omit<Passage, 'map' | 'puzzle' | 'journal' | 'gear' | 'outfit'> & { size: [number, number]; cuts: Cut[]; has: Gear[]; on: string; /** What gets put on here, and by which part. */ then?: [part: string, outfit: string] };
-const make = ({ size, cuts, has, on, then, ...p }: Rough): Passage => ({
-  ...p, map: carve(...size, cuts), puzzle: rulesFor(p.parts, p.exit), journal: [], gear: () => has, outfit: (s: State) => (then && s[then[0]] ? then[1] : on),
+type Rough = Omit<Passage, 'map' | 'puzzle' | 'journal' | 'gear' | 'outfit'> & { size: [number, number]; cuts: Cut[]; has: Gear[]; on: string; /** What gets put on here, and by which part. */ then?: [part: string, outfit: string]; /** What you'd write down about it: a drawing of what you saw, and a line or two. */ saw: [when: string, sketch: string, scale: number, alt: string, ...lines: string[]] };
+const make = ({ size, cuts, has, on, then, saw: [when, sketch, scale, alt, ...lines], ...p }: Rough): Passage => ({
+  ...p, map: carve(...size, cuts), puzzle: rulesFor(p.parts, p.exit), journal: [{ when: (s) => !!s[when], page: 'left', entry: { sketch, scale, alt } }, ...lines.map((text) => ({ when: (s: State) => !!s[when], page: 'right' as const, entry: { text } }))], gear: () => has, outfit: (s: State) => (then && s[then[0]] ? then[1] : on),
 });
 const dressed = (outfit: string, ...held: string[]) => held.map((h) => `${outfit}_${h}`);
 
 const drains = make({
+  saw: ['lock', 'sk_coat', 1.6, 'A man of light leaving his coat in a laundry tub', 'A man made of light took his coat off and left it in the laundry.', 'It fits me.'],
   n: 11, key: 'Drains', name: 'The Drains', tiles: 'dungeon', ambient: 0x323a5e, size: [104, 26], start: [80, 352], enter: 'drop', which: 0,
   cuts: [[2, 22, 6, 22], [3, 7, 2, 6], [22, 30, 18, 22], [30, 44, 10, 22], [44, 60, 8, 19], [60, 66, 15, 19], [66, 82, 2, 19], [82, 102, 3, 9]],
   has: ['chain'], carry: (s) => (s.coat && !s.lock ? 8 : undefined), on: 'prisoner', then: ['coat', 'jerkin'], sheets: ['prisoner', 'jerkin_none'],
@@ -59,6 +60,7 @@ const drains = make({
 });
 
 const stairs = make({
+  saw: ['web2', 'sk_child', 1.6, 'The same man sending a child back up the stairs', 'There\'s a child following him. He sent them back up.', 'They didn\'t want to go.'],
   n: 12, key: 'Stairs', name: 'The Guard Stairs', tiles: 'dungeon', ambient: 0x2c3052, size: [112, 26], start: [70, 352], enter: 'walk', which: 1,
   cuts: [[2, 24, 11, 22], [24, 27, 14, 22], [27, 56, 5, 22], [56, 60, 10, 14], [60, 84, 4, 14], [84, 87, 6, 14], [87, 110, 4, 14]],
   has: ['chain', 'lantern'], on: 'jerkin', sheets: [...dressed('jerkin', 'none', 'lantern')],
@@ -74,6 +76,7 @@ const stairs = make({
 });
 
 const well = make({
+  saw: ['roots', 'sk_pool', 1.6, 'You by a pool, and in the water, you with a crown on', 'I looked in the water. It was me.', 'I\'m not wearing a crown. It was.'],
   n: 13, key: 'WellHouse', name: 'The Well House', tiles: 'cistern', ambient: 0x263c58, size: [112, 28], start: [92, 208], enter: 'rise', which: 2,
   cuts: [[2, 26, 4, 13], [20, 23, 13, 24], [13, 60, 16, 24], [60, 64, 20, 24], [64, 84, 3, 24], [84, 98, 5, 13], [98, 102, 9, 13], [102, 110, 5, 13]],
   has: ['chain', 'lantern'], on: 'studded', sheets: [...dressed('studded', 'none', 'lantern'), 'hollow'], boots: () => true,
@@ -90,6 +93,7 @@ const well = make({
 });
 
 const armoury = make({
+  saw: ['mail', 'sk_kneel', 1.6, 'A dead knight on one knee, holding out a mail shirt', 'He\'d been on one knee for years, holding it out.', 'The others salute when I walk past in it.'],
   n: 14, key: 'Armoury', name: 'The Armoury', tiles: 'forge', ambient: 0x44303c, size: [122, 17], start: [70, 224], enter: 'walk', which: 3,
   cuts: [[2, 20, 5, 14], [20, 23, 8, 14], [23, 54, 3, 14], [54, 58, 10, 14], [58, 88, 3, 14], [88, 91, 8, 14], [91, 120, 3, 14]],
   has: ['chain', 'lantern', 'hammer'], on: 'studded', then: ['mail', 'mail'], sheets: [...dressed('studded', 'none', 'lantern', 'hammer'), ...dressed('mail', 'none', 'lantern', 'hammer'), 'empty'], boots: () => true,
@@ -107,6 +111,7 @@ const armoury = make({
 });
 
 const court = make({
+  saw: ['duel', 'sk_storm', 1.6, 'The Storm Knight on one knee in front of you', 'The knight had orders to let nobody through.', 'Then they knelt, and gave me the plate. They knew who I was before I did.'],
   n: 15, key: 'Court', name: 'The Rain Court', tiles: 'chapel', ambient: 0x36426a, size: [124, 17], start: [70, 224], enter: 'walk', which: 4, sky: 'storm',
   cuts: [[2, 30, 4, 14], [30, 34, 10, 14], [34, 96, 0, 14, ' '], [96, 100, 10, 14], [100, 122, 4, 14]],
   has: ['chain', 'lantern', 'hammer', 'gauntlet'], on: 'runed', then: ['duel', 'plate'], sheets: [...dressed('runed', 'none', 'lantern', 'hammer'), ...dressed('plate', 'none', 'lantern', 'hammer'), 'storm'], boots: () => true,
@@ -121,6 +126,7 @@ const court = make({
 });
 
 const walk = make({
+  saw: ['out', 'sk_goodbye', 1.6, 'The man of light kneeling to say goodbye to the child', 'He said goodbye to the child up here. The town was already burning.', 'I know how he felt. I don\'t know how I know.'],
   n: 16, key: 'HighWalk', name: 'The High Walk', tiles: 'keep', ambient: 0x4a4674, size: [128, 17], start: [70, 224], enter: 'walk', which: 5, sky: 'high',
   cuts: [[2, 16, 4, 14], [16, 60, 0, 14, ' '], [36, 44, 14, 17, ' '], [60, 72, 5, 14], [72, 75, 8, 14], [75, 118, 0, 14, ' '], [84, 98, 12, 14, '#'], [89, 98, 10, 12, '#'], [118, 126, 6, 14]],
   has: ['chain', 'lantern', 'hammer', 'gauntlet', 'spear'], on: 'plate', sheets: [...dressed('plate', 'none', 'lantern', 'hammer', 'spear')], boots: () => true,
@@ -136,6 +142,7 @@ const walk = make({
 });
 
 const gallery = make({
+  saw: ['out', 'sk_crown', 2.4, 'A crown', 'Six windows, one story. A man finds a crown, and then the crown finds him.', 'In the last one he\'s in my cell.'],
   n: 17, key: 'Gallery', name: 'The Long Gallery', tiles: 'throne', ambient: 0x3a3258, size: [150, 17], start: [70, 224], enter: 'walk', which: 6,
   cuts: [[2, 24, 2, 14], [24, 28, 10, 14], [28, 134, 2, 14], [134, 138, 10, 14], [138, 148, 4, 14]],
   has: ['chain', 'lantern', 'hammer', 'gauntlet', 'spear', 'shield'], on: 'aegis', sheets: [...dressed('aegis', 'none', 'lantern', 'hammer', 'spear', 'shield'), 'empty'], boots: () => true,

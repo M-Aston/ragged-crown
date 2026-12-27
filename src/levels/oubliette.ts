@@ -85,8 +85,9 @@ export const LEVEL: LevelDef = {
   gear: (s) => (s.freed ? ['chain'] : []), outfit: () => 'prisoner', sheets: ['prisoner'],
   journal: [
     { when: (s) => !!s.tally, page: 'left', entry: { sketch: 'sk_tally', scale: 1.7, alt: 'A crow with one mark, a moon with two, a key with three and a crown with four' } },
-    { when: (s) => !!s.tally, page: 'left', entry: { text: 'Scratched on the wall. My handwriting.' } },
-    { when: (s) => !!s.note, page: 'right', entry: { text: 'Crow wakes, moon sets, key turns, crown falls.' } },
-    { when: (s) => !!s.note, page: 'right', entry: { text: 'On the back: "Do not let him put it on again."' } },
+    { when: (s) => !!s.tally, page: 'left', entry: { text: 'Scratched on the wall. It\'s my handwriting.' } },
+    { when: (s) => !!s.note, page: 'right', entry: { text: '"Crow wakes, moon sets, key turns, crown falls."' } },
+    { when: (s) => !!s.note, page: 'right', entry: { text: 'And on the back: "Do not let him put it on again."' } },
+    { when: (s) => !!s.note, page: 'right', entry: { text: 'Who\'s him?' } },
   ],
 };

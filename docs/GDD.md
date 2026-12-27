@@ -1,6 +1,6 @@
 # Ragged Crown: Game Design Document
 
-*Working title. Version 0.5, one continuous castle with fifteen places and two endings, 24 December 2026.*
+*Working title. Version 0.6, one continuous castle with fifteen places and two endings, 26 December 2026.*
 
 **One line:** a side-view pixel-art escape-room adventure where you wake in the lowest cell of a castle wearing rags, and climb out through one unbroken castle until you walk into the throne room in shining armour.
 
@@ -33,7 +33,7 @@ You wake chained in the oubliette under Castle Vorn, with no memory and a tally 
 **The rule: show it, don't write it.** The story was rebuilt around things you see, not things you read:
 
 - **He walks down while you walk up.** A gold ghost passes you in most passages, wearing the next thing you'll find. He takes it off, leaves it there and goes on down. You're climbing back through his last night.
-- **His child.** A second ghost follows him and gets sent back. Seven small things the child dropped are hidden in the passages. They fill a row in the journal and change the last scene.
+- **His child.** A second ghost follows him and gets sent back. Seven small things the child dropped are hidden in the passages. They fill a row at the front of the journal and change the last scene.
 - **The castle knows you first.** Every statue of the king has had its face or head broken off. Empty suits go down on one knee as you pass. A black pool shows you wearing the crown.
 - **The Long Gallery** (before the throne) tells it in six windows that light as you walk, one note each: finding the crown, ruling well, the crown taking over while the town burns, taking it off, walking down through the castle, the cell.
 - **After the king falls,** his ghost gets up from the throne, takes off the crown, sheds each outfit you've worn in turn, and stops exactly where you're standing.
@@ -108,7 +108,7 @@ One new verb per main room, and clothes from all over. Clothes and gear are sepa
 | Rune mail | The Sealed Library | It grows out of the gauntlet |
 | Storm plate | The Rain Court | Won. The Storm Knight kneels and gives it back |
 | Sun plate | The Mirror Keep | Raised out of the light |
-| Dawnplate | The Throne | The altar, once all four seals are open |
+| Dawnplate | The Throne | Beside the slab, once you've put your own sword back together |
 
 ### Why each verb earns its place
 
@@ -230,7 +230,7 @@ One tall room with three water levels. Without the boots you float.
 2. **The Sun Aegis** turns light when you hold it up. Aim a beam at the crystal over the gate.
 3. **The second gate** only stays open while its crystal is lit. Leave an echo there holding the shield.
 4. **The portrait.** The king has your face, and the note is in your handwriting.
-5. **The reflection.** It stops copying you and steps out. Send four of its bolts back with the shield.
+5. **The reflection.** It starts copying you late, then not at all. You stop and it doesn't; you back off and it stays. It goes dark, says you promised to stay down there, and breaks the glass from its side. You've seen all of that before it can hurt you, and its first throw is slow. Send four of its bolts back with the shield. After a defeat the lead-in is about two seconds.
 
 ### Level 8: The Throne (built)
 
@@ -243,7 +243,9 @@ Four seals in any order. A tablet by each shows the two pieces of gear it wants.
 | Boots and chain | Stomp the pedal, then pull the ring before its shutter drops |
 | Lantern and shield | Burn the curtain and turn the sunlight onto the crystal |
 
-Then the Dawnplate and Dawnbreaker, the Hollow King (section 9), and the choice (section 2).
+**Then the sword.** Behind the four seals is his sword, in two pieces on a slab, and a tablet showing four of the things you're carrying in order. Heat it with the lantern, pull the tip in with the chain, weld it with three blows of the hammer, wake it with the spear. Everything you've carried goes into it, which is why the rest of your gear is gone afterwards, and the Dawnplate comes with it. A second door stays shut until it's done, so you can't reach the king without it.
+
+Then the Hollow King (section 9), and the choice (section 2).
 
 ## 9. Combat
 
@@ -253,7 +255,8 @@ Combat is seasoning, about 15% of play. **Enemies are puzzle pieces with legs.**
 - Hit feedback, in order: hit-stop (40 to 90 ms), white flash, knockback, particles, shake.
 - **The Storm Knight** (the Rain Court) is armoured all over, so the hammer only counts while their spear is stuck in the ground. Jump the thrust and it sticks. They also leap, and call lightning down on marked spots. Four hits. They can't tell an echo from you. While they're guarded, blows ring off a blue ward ("Shielded") and their bar is grey. While the spear is stuck they turn gold, the spear crackles and the bar goes gold ("Vulnerable"). Their entrance: the rain drops away, lightning hits them with one huge iron note, and they get up over two bars of music that run straight into the fight. After a defeat it's one bar.
 - **Your reflection** (level 7) waits until your shield is down before it throws. Four returned bolts beat it, and it gets faster each time.
-- **The Hollow King** (level 8) answers whatever you did last. Slash and he charges, swing big and he leaps and sends out shockwaves, do neither and he throws bolts you can knock back at him. Halfway down he loses his temper once and throws seven.
+- **Dawnbreaker** is one button. Tap to slash; keep holding from the first press and it charges for the big swing. A charge never costs you a slash first.
+- **The Hollow King** (level 8) has six attacks, each with its own pose, its own mark on the floor and its own sound, and the music drops under the warning so you can hear it. He never does the same one twice running. **Charge:** jump it. **Leap:** jump the shockwaves. **Bolts:** knock them back. **Thorns:** spikes in rows, stand in the gaps. Halfway down he loses his temper once, your hearts refill, and two more join in. **Step:** he vanishes and two eyes open behind you. **The giant:** the shadow in the crown swings at a lit strip of floor, and he's open while it does. The giant always stands at the back of the hall, behind the pillars, so it never covers the fight.
 - **His entrance** runs about 13 seconds, counted in bars with the music: the doors shut, the fires go out towards the throne, lightning shows who's in the chair, the empty suits kneel to him, he gets up, the shadow in the crown stands behind him, and everything lands on one blow. After a defeat it's about four seconds. Any of it can be skipped.
 
 ## 10. Effects and immersion
@@ -264,12 +267,12 @@ Combat is seasoning, about 15% of play. **Enemies are puzzle pieces with legs.**
 |---|---|---|---|
 | Chain snaps taut | 0.25 | none | Dust from the ring |
 | Hammer slam | 0.55 | 60 ms | Shockwave ring, debris |
-| Lightning | 0.65 | 50 ms | One flash frame, forked arcs |
+| Lightning | 0.65 | 50 ms | One flash frame, forked arcs. A gate it opens crackles blue for half a second before it lifts |
 | Dawnbreaker charged swing | 0.9 | 90 ms | Sunburst, bloom, slow motion, embers that settle on the floor |
 
 **Always alive:** flickering lights, dust in light beams, drips, rats and a breathing idle animation. Props react to being walked past.
 
-**Audio:** quiet ambience most of the time, so that music means something when it comes. Six pieces for six moments: the Storm Knight, the forge blast, the steeple, the reflection, the king, and the king once he's angry. The king's three pieces (his waking, the fight, and the fight once he's angry) and the Storm Knight's two (getting up, and the fight) are written out bar by bar in `src/core/score.ts` for choir, brass, strings and war drums. The knight has an anvil where the king has a choir. One six-note tune runs through all of it: slow in the gallery, note by note as the king's ghost sheds his armour, and warm on the road home. Room reverb changes by level. Every interactive material has its own sound.
+**Audio:** quiet ambience most of the time, so that music means something when it comes. Six pieces for six moments: the Storm Knight, the forge blast, the steeple, the reflection, the king, and the king once he's angry. The king's three pieces (his waking, the fight, and the fight once he's angry) and the Storm Knight's two (getting up, and the fight) are written out bar by bar in `src/core/score.ts` for choir, brass, strings and war drums. The knight has an anvil where the king has a choir. The king's fight is low, slow and minor, with no tune you could whistle and space between the blows, and it sits quieter than the knight's so his attacks can be heard over it. One six-note tune runs through all of it: slow in the gallery, note by note as the king's ghost sheds his armour, and warm on the road home. Room reverb changes by level. Every interactive material has its own sound.
 
 ## 11. HUD
 
@@ -281,12 +284,13 @@ The rule is **quiet until needed**.
 - **Plain words.** Say it the way a person would, in as few words as possible. The hero says "Ow. My head." If a line only describes what's on screen, cut it.
 - **Bottom right:** round gear medallions, with the one in hand in gold.
 - **Bottom left:** what the thing in hand does, in two or three small words a line: "Swing", "Throw chain". Only what would work right now, so "Q Dismiss echo" is there only while there's an echo.
-- **Top right:** the journal icon, which glints when a clue has been added.
+- **Top right:** the journal icon, with a gold dot when there's something in it you haven't read.
+- **The journal** is one book for the whole castle and is kept in the save. The front has a map that draws itself as you climb, everything you've worn, and what the child dropped. After that there's a spread for each place: a sketch and a line or two in your own words. It opens where you are, and A and D turn the page.
 - Text is drawn at screen resolution with a dark outline, so it stays readable over any effect. The HUD does not shake.
 
 ## 12. Art direction
 
-- **Base resolution:** 480 x 270, scaled by whole numbers (4x is 1080p). Every pixel stays square.
+- **Base resolution:** 480 x 270, scaled to fill the window. At sizes that aren't a whole multiple it's drawn at the next one up and eased down, so pixels stay even. The only bars left are on windows that aren't 16:9.
 - **Scale:** 16 px tiles, hero about 40 px tall. That is roughly two and a half tiles, so the hero reads more clearly than a Terraria character does.
 - **Clarity rules:** dark outline on everything you can touch, none on backgrounds. Backgrounds stay in the darkest third of the value range. Key light comes from the top left.
 - **Palette:** one shared palette. Cold stone against warm light; gold is reserved for reward and royalty.

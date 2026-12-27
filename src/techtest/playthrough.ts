@@ -194,9 +194,9 @@ function chapel(p: Player) {
   p.until('the statue charges', () => p.scene.hot, 400); p.walk(L6.statue); p.until('charge', () => p.scene.storm > 3.7, 400); p.tap('KeyE'); p.tick(4); p.at('zapped'); p.expect('took the spear through lightning', !p.s.spear); p.tick(60);
   for (let i = 0; i < 5 && !p.s.spear; i++) { const b = p.scene.body; if (b.y > 560) throw new Error('knocked off the balcony'); p.until('calm', () => p.scene.storm > 0.7 && p.scene.storm < 1.6, 400); p.walk(L6.statue + 10); p.tap('KeyE'); p.tick(20); }
   p.expect('no spear', p.s.spear); p.at('strike'); p.got(); p.tick(30);
-  p.walk(480); p.down('KeyD'); p.until('down', () => p.y === L6.floor); p.up('KeyD'); p.tick(10); p.tap('KeyF'); p.tick(6); p.at('zap'); p.until('gate 1', () => p.s.gate1, 30); p.tick(80);
+  p.walk(480); p.down('KeyD'); p.until('down', () => p.y === L6.floor); p.up('KeyD'); p.tick(10); p.tap('KeyF'); p.tick(6); p.at('zap'); p.until('gate 1', () => p.s.gate1, 30); p.tick(110);
   p.tap('Digit1'); p.walk(725); p.haul('suit', () => p.scene.suitX > 705); p.walk(795); p.haul('suit', () => p.scene.suitX > 779); p.walk(875); p.tap('Digit5'); p.tap('KeyF'); p.tick(30); p.expect('the arc jumped too far', !p.s.gate2);
-  p.tap('Digit1'); p.haul('suit', () => p.scene.suitX > 860); p.tap('Digit5'); p.tick(20); p.tap('KeyF'); p.tick(4); p.at('chain lightning'); p.until('gate 2', () => p.s.gate2, 30); p.tick(80);
+  p.tap('Digit1'); p.haul('suit', () => p.scene.suitX > 860); p.tap('Digit5'); p.tick(20); p.tap('KeyF'); p.tick(4); p.at('chain lightning'); p.until('gate 2', () => p.s.gate2, 30); p.tick(16); p.at('the gate crackles'); p.tick(110);
   p.walk(L6.board); p.tap('KeyE'); p.until('hymn', () => p.s.hymn, 30); p.tick(50); p.tap('Tab'); p.at('journal'); p.button();
   p.walk(L6.bells[0]); p.tap('KeyF'); p.tick(50); p.expect('a wrong bell counted', p.s.notes === 0);
   for (const [i, k] of HYMN.entries()) { p.walk(L6.bells[BELLS.indexOf(k)]); p.tap('KeyF'); p.tick(36); p.expect(`bell ${i + 1}`, p.s.notes === i + 1); if (i === 1) p.at('bells'); } p.tick(80); p.at('gate 3');
@@ -220,7 +220,7 @@ function keep(p: Player) {
   p.walk(L7.portrait); p.tap('KeyE'); p.expect('the portrait did not open', p.menu); p.at('portrait'); p.button(); p.tick(10); p.expect('gate 2 opened by itself', !p.s.in3);
   p.walk(L7.sun[1]); p.tap('Digit4'); p.tap('KeyF'); p.tap('Digit6'); p.down('KeyF'); p.until('six seconds', () => !p.scene.tape, 400); p.up('KeyF'); p.at('echo holds the light');
   p.down('KeyD'); p.until('gate 2', () => p.s.in3, 1500); p.up('KeyD'); p.tick(30); p.at('gate 2');
-  p.walk(1180); p.at('reflection'); p.down('KeyD'); p.until('wake', () => p.s.woke); p.up('KeyD'); p.tick(90); p.at('staring'); p.tick(60); p.at('shatter');
+  p.walk(1290); p.at('reflection'); p.down('KeyD'); p.until('wake', () => p.s.woke); p.up('KeyD'); p.tick(90); p.at('it keeps walking'); p.tick(110); p.at('you back off'); p.tick(70); p.at('it speaks'); p.tick(200); p.at('cracks'); p.until('shatter', () => !p.scene.shade.hidden, 120); p.tick(12); p.at('shatter'); p.expect('it attacked at once', p.scene.bolts.all.every((q: any) => !q.on));
   p.until('beaten', () => !p.s.woke, 3600); p.at('beaten'); p.tick(90); p.expect('not put back', p.x < 1100);
   p.down('KeyD'); p.until('wake again', () => p.s.woke); p.up('KeyD'); p.tick(150);
   p.tap('Digit6'); let up = false, shown = false;
@@ -234,23 +234,32 @@ function throne(p: Player, wear = false) {
   p.tap('Digit5'); p.walk(L8.orbs[1] - 60); p.until('the echo strikes', () => p.s.q0, 200); p.tap('KeyF'); p.tick(3); p.at('orbs'); p.until('orbs', () => p.s.orbs, 60); p.tick(60);
   p.walk(L8.pedal); p.tap('Digit1'); p.down('Space'); p.tick(14); p.tap('KeyS'); p.up('Space'); p.until('stomp', () => p.s.lifted, 90); p.walk(690); p.haul('ring', () => p.s.ring); p.at('ring');
   p.walk(810); p.tap('Digit2'); p.tap('KeyF'); p.until('curtain', () => p.s.curtain, 60); p.tick(30); p.at('curtain'); p.walk(L8.sun.x); p.tap('Digit6'); p.down('KeyF'); p.until('light', () => p.s.light, 90); p.at('light'); p.up('KeyF'); p.expect('the doors stayed shut', p.s.doors); p.tick(180); p.at('doors');
-  p.walk(L8.altar); p.at('altar'); p.tap('KeyE'); p.got(); p.tick(30); p.at('dawn');
+  // You can't walk past the sword, and nothing works out of order.
+  p.walk(960); p.at('broken sword'); p.down('KeyD'); p.tick(160); p.up('KeyD'); p.expect('walked past the sword', p.x < L8.inner && !p.s.fight); p.walk(955); p.tap('KeyE'); p.expect('took it in two pieces', !p.s.dawn); p.tap('Digit3'); p.walk(972); p.tap('KeyF'); p.tick(40); p.expect('cold iron took a weld', p.s.weld === 0 && !p.s.fire);
+  p.walk(945); p.tap('Digit2'); p.tap('KeyF'); p.until('fire', () => p.s.fire, 60); p.tick(30); p.at('hot blade'); p.tap('Digit1'); p.haul('tip', () => p.s.joined); p.at('joined'); p.tap('Digit5'); p.tick(10); p.tap('KeyF'); p.tick(40); p.expect('woke before it was whole', !p.s.spark);
+  p.tap('Digit3'); p.walk(972); for (let i = 0; i < 3; i++) { p.tap('KeyF'); p.tick(38); } p.expect('it would not weld', p.s.weld === 3); p.at('welded'); p.walk(945); p.tap('Digit5'); p.tick(10); p.tap('KeyF'); p.until('spark', () => p.s.spark, 40); p.tick(5); p.at('woken'); p.tick(60);
+  p.walk(978); p.tap('KeyE'); p.tick(95); p.at('laying it down'); p.until('dressed', () => p.scene.mode === 'play', 600); p.tick(60); p.at('dawn');
+  // A tap slashes and nothing else. A press held from the start goes straight to the big one.
+  const acts: string[] = [], S = p.scene, slash = S.slash, burst = S.burst; S.slash = function () { acts.push('slash'); slash.call(this); }; S.burst = function () { acts.push('burst'); burst.call(this); };
+  p.tap('KeyF', 4); p.tick(50); p.expect(`a tap did ${acts.join()}`, acts.join() === 'slash'); p.down('KeyF'); p.tick(44); p.up('KeyF'); p.tick(60); p.expect(`holding did ${acts.join()}`, acts.join() === 'slash,burst'); for (let i = 0; i < 6; i++) p.tap('KeyF', 3); p.tick(50); p.expect(`mashing did ${acts.join()}`, acts.length >= 3 && !acts.slice(2).includes('burst')); delete S.slash; delete S.burst;
   p.down('KeyD'); p.until('fight', () => p.s.fight); p.up('KeyD'); p.tick(110); p.at('dark'); p.tick(170); p.at('kneeling'); p.tick(210); p.at('risen'); p.tick(105); p.at('looming'); p.tick(100); p.at('slam'); p.until('he comes', () => p.scene.fighting, 200);
-  const seen = new Set<string>(); let held = false, jump = 0, least = 5, prev = '';
+  const seen = new Set<string>(), order: string[] = [], shots: [string, number][] = [], MOVES = ['rush', 'leap', 'throw', 'thorns', 'step', 'giant']; let held = false, jump = 0, least = 5, prev = '';
   p.until('the king', () => {
     const s = p.scene, k = s.king, d = k.x - p.x, near = Math.abs(d); p.expect('lost to the king', p.s.fight || p.s.king); least = Math.min(least, s.hearts ?? 5);
     if (s.mode === 'cine' && !p.s.king) { p.up('KeyF', 'Space', 'KeyA', 'KeyD'); held = false; jump = 0; if (s.raised && s.tall > 0.6 && !p.log.some((l) => l.endsWith(' enough'))) p.at('enough'); return false; }
-    if (s.mind !== prev && ['charge', 'leap', 'throw'].includes(s.mind)) seen.add(s.mind); prev = s.mind;
-    p.up('KeyA', 'KeyD');
-    // Jump what comes along the floor, slash what comes through the air, and swing big when he's spent.
-    const wave = s.waves.some((w: any) => Math.abs(w.x - p.x) < 44 && Math.sign(p.x - w.x) === w.dir), rush = s.mind === 'charge' && near < 90;
+    if (s.mind !== prev && MOVES.includes(s.mind)) { order.push(s.mind); if (!seen.has(s.mind)) shots.push([s.mind, { rush: 12, leap: 50, throw: 30, thorns: 58, step: 30, giant: 66 }[s.mind as string]!]); seen.add(s.mind); } prev = s.mind;
+    for (const q of shots) if (q[1]-- === 0) p.at(q[0]);
+    p.up('KeyA', 'KeyD'); const go = (x: number) => { p.down(x > p.x ? 'KeyD' : 'KeyA'); };
+    // Jump what comes along the floor, stand between the spikes, get out from under the big one, and hit him whenever he's open.
+    const wave = s.waves.some((w: any) => w.wait <= 0 && Math.abs(w.x - p.x) < 44 && Math.sign(p.x - w.x) === w.dir), rush = s.mind === 'rush' && near < 96 && Math.sign(p.x - k.x) === k.facing;
     if ((wave || rush) && s.body.grounded && !jump) { p.down('Space'); jump = 24; } if (jump && !--jump) p.up('Space');
-    const bolt = s.bolts.all.some((q: any) => q.on && !q.mine && Math.hypot(q.x - p.x, q.y - p.y + 22) < 62);
-    if (bolt || s.lastBlow === 'none' && near < 60 && !seen.has('charge')) { s.facing = Math.sign(d) || 1; if (held) { p.up('KeyF'); held = false; } else { p.down('KeyF'); held = true; } } else if (s.mind === 'throw') { if (held) { p.up('KeyF'); held = false; } } else if (!held) { p.down('KeyF'); held = true; } else if (s.charge > 0.72) { if (near < 84) { s.facing = Math.sign(d) || 1; p.up('KeyF'); held = false; } else p.down(d > 0 ? 'KeyD' : 'KeyA'); }
-    if (!p.log.some((l) => l.endsWith(' leap')) && s.waves.length) p.at('leap');
+    const thorn = s.spikes.filter((q: any) => q.t < 0.24 && Math.abs(q.x - p.x) < 20).sort((q: any, r: any) => q.t - r.t).at(-1), big = s.mind === 'giant' && s.t < 1.25 && Math.abs(p.x - s.mark) < 56, eyes = s.mind === 'step' && k.hidden;
+    const roomy = (x: number) => Math.min(2020, Math.max(1190, x));
+    if (thorn) go(thorn.x + (p.x >= thorn.x ? 29 : -29)); else if (big) go(roomy(s.mark + (p.x >= s.mark ? 90 : -90)) === s.mark ? p.x - 90 : s.mark + ((p.x >= s.mark) !== (Math.abs(s.mark - (p.x >= s.mark ? 2030 : 1180)) < 70) ? 90 : -90)); else if (eyes) go(p.x + (p.x >= s.root ? 80 : -80));
+    else if (s.bolts.all.some((q: any) => q.on && !q.mine && Math.hypot(q.x - p.x, q.y - p.y + 22) < 62)) { s.facing = Math.sign(d) || 1; if (held) { p.up('KeyF'); held = false; } else { p.down('KeyF'); held = true; } } else if (s.mind === 'throw') { if (held) { p.up('KeyF'); held = false; } } else if (!held) { p.down('KeyF'); held = true; } else if (s.charge > 0.62) { if (near < 84 && !k.hidden) { s.facing = Math.sign(d) || 1; p.up('KeyF'); held = false; } else go(k.x); }
     return p.s.king;
   }, 9000);
-  p.up('KeyF', 'Space', 'KeyA', 'KeyD'); p.log.push(`attacks seen: ${[...seen].join(', ')}; fewest hearts ${least}`); p.tick(20); p.at('fallen'); p.tick(420); p.at('recall'); p.tick(300); p.at('shedding'); p.until('the crown', () => p.scene.mode === 'play', 900); p.tick(30); p.at('crown');
+  p.up('KeyF', 'Space', 'KeyA', 'KeyD'); p.log.push(`attacks: ${order.join(', ')}; fewest hearts ${least}`); p.expect('the same attack twice running', !order.some((m, i) => i && m === order[i - 1] && !['step', 'giant', 'rush'].includes(m))); p.expect(`he only used ${seen.size} attacks`, seen.size >= 5); p.tick(20); p.at('fallen'); p.tick(420); p.at('recall'); p.tick(300); p.at('shedding'); p.until('the crown', () => p.scene.mode === 'play', 900); p.tick(30); p.at('crown');
   const x = p.scene.crownX as number;
   if (wear) {
     // A tap does nothing. Neither does changing your mind.

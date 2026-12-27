@@ -4,7 +4,7 @@ import { audio } from '../core/audio.ts';
 import type { Input } from '../core/input.ts';
 import { VIEW_H, VIEW_W } from '../core/pixelScale.ts';
 import { Quality } from '../core/quality.ts';
-import { clearSave, keep, keeps, loadSave, onSettings, reached, settings, unlock, wipe, writeSave } from '../core/settings.ts';
+import { clearSave, keep, keeps, loadSave, onSettings, reached, markRead, settings, unlock, unread, wipe, writeDown, writeSave, written } from '../core/settings.ts';
 import { Actor, type Beat, type Ground } from '../entities/actor.ts';
 import { Body, solidsOf, STEP, type Platform, type Rect, type World } from '../entities/body.ts';
 import { Chain, RANGE, STRETCH } from '../entities/chain.ts';
@@ -12,7 +12,7 @@ import { Echo, LONGEST, Tape } from '../entities/echo.ts';
 import { Trauma } from '../fx/trauma.ts';
 import { Machine, type Puzzle, type State } from '../puzzles/machine.ts';
 import type { Hud } from '../ui/Hud.ts';
-import type { Grip, Overlay, Page, Tip } from '../ui/overlay.ts';
+import type { Chapter, Grip, Overlay, Page, Tip } from '../ui/overlay.ts';
 import { ICON, sheetOf, type Gear } from './gear.ts';
 import { after, rank } from './order.ts';
 
@@ -26,6 +26,10 @@ const GLARE = 420;
 /** How much of the shield catches light. Wide enough that standing in the beam is enough. */
 const GUARD = 15;
 const HEARTS = 5, ECHOES = 3;
+/** Everything there is to wear, in the order you find it. */
+const OUTFITS = ['prisoner', 'jerkin', 'studded', 'mail', 'runed', 'plate', 'aegis', 'dawn'];
+/** How long the sword has to be held for the big swing, from the moment the button goes down. */
+export const FULL = 0.6;
 
 export interface LevelDef {
   /** Its number in `order.ts`. */
@@ -114,8 +118,8 @@ export abstract class Room extends Phaser.Scene {
   protected echoes: Echo[] = []; protected tape: Tape | null = null;
   /** Null while there's nothing here that hurts. */
   protected hearts: number | null = null; protected safe = 0;
-  /** How long the sword has been held back, and what the last blow was. */
-  protected charge = 0; protected lastBlow: 'none' | 'slash' | 'burst' = 'none';
+  /** How long the sword has been held back, and how long a tap that came too early is still good for. */
+  protected charge = 0; private flick = 0;
   private arcs: { pts: [number, number][]; t: number }[] = []; private spark!: Phaser.GameObjects.Graphics; private dial!: Phaser.GameObjects.Graphics;
   private rising: { im: Phaser.GameObjects.Image; id: string; t: number; seconds: number; then?: () => void }[] = [];
   private slackFor = 0; private slipFor = 0; private acc = 0; private beatAt = 0; private pullFace = 1; private rope = 0; private cool = 0; private stepped = false;
@@ -151,7 +155,7 @@ export abstract class Room extends Phaser.Scene {
     audio.roar(0); this.facing = 1; this.act = ''; this.mode = 'title'; this.hooked = null; this.held = 0; this.strain = {};
     this.stun = this.hold = this.acc = this.clock = this.cool = this.stuck = this.hintStep = this.hintHeld = this.glint = this.lookX = 0; this.hintFor = '';
     this.things = []; this.uses = []; this.flickers = []; this.rising = []; this.taught = new Set();
-    this.braced = null; this.echoes = []; this.tape = null; this.hearts = null; this.safe = this.charge = 0; this.lastBlow = 'none'; this.arcs = [];
+    this.braced = null; this.echoes = []; this.tape = null; this.hearts = null; this.safe = this.charge = 0; this.flick = 0; this.arcs = []; this.live = [];
     this.held = Math.max(0, def.gear(this.s).length - 1);
     this.still = 0; this.fresh = !keep; this.stroll = this.strollFor = this.gather = this.showKey = 0; this.posed = null; this.actors = []; this.cine = null; this.skipping = false; this.worn = def.outfit(this.s);
     audio.theme = def.n % 10; audio.setLayer(0); audio.song(); audio.rain(0);
@@ -176,7 +180,7 @@ export abstract class Room extends Phaser.Scene {
     apply(); onSettings(apply);
 
     this.build();
-    this.machine.onEmit((e) => { if (e === 'save') { this.save(); this.stuck = 0; } else this.react(e); });
+    this.machine.onEmit((e) => { if (e === 'save') { this.save(); this.stuck = 0; this.jot(); } else this.react(e); });
     this.sync(); this.worn = def.outfit(this.s); this.solids(); this.cover(grids);
     if (this.gearNow === 'chain') this.chain.hang(this.handAt()); else if (this.gearNow) this.chain.stow();
     this.was = { x: this.body.x, y: this.body.y };
@@ -232,6 +236,8 @@ export abstract class Room extends Phaser.Scene {
   protected play() { this.mode = 'play'; this.showHud(); }
   protected goto(n: number) { this.registry.set('play', true); this.leave((this.registry.get('places') as { n: number; key: string }[]).find((p) => p.n === n)!.key); }
   protected leave(key: string) { this.ui.close(); this.go(); this.scene.stop('Hud'); if (key === this.def.key) this.scene.restart(); else this.scene.start(key); }
+  /** Writes down anything new in here. */
+  private jot() { const j = this.def.journal; if (writeDown(this.def.n, j.flatMap((q, i) => (q.when(this.s) ? [i] : []))) && this.mode === 'play') this.entry(); }
   protected save() { writeSave(this.def.n, { state: this.s, seconds: this.seconds, hints: this.hints }); }
 
   /** Freezes the world while something is on screen to read. */
@@ -378,7 +384,7 @@ export abstract class Room extends Phaser.Scene {
   protected stoodOn(x: number, y: number, half = 16) {
     return (this.body.grounded && Math.abs(this.body.x - x) < half && Math.abs(this.body.y - y) < 5) || this.echoes.some((e) => Math.abs(e.x - x) < half && Math.abs(e.y - y) < 6);
   }
-  protected showHud() { const g = this.def.gear(this.s); this.hud.show({ gear: g.map((k) => ICON[k]), held: Math.min(this.held, g.length - 1), journal: this.anyNotes, carry: this.def.carry?.(this.s) }); }
+  protected showHud() { const g = this.def.gear(this.s); this.hud.show({ gear: g.map((k) => ICON[k]), held: Math.min(this.held, g.length - 1), journal: this.anyNotes, fresh: unread().length > 0, carry: this.def.carry?.(this.s) }); }
   private emitters() {
     const dot = (frame: string | string[], max: number, c: object) => this.add.particles(0, 0, 'fx', { frame, emitting: false, reserve: max, maxAliveParticles: max, ...this.loose, ...c } as never).setDepth(30);
     this.dust = dot(['dot_1', 'dot_2'], 90, { lifespan: { min: 300, max: 900 }, speedX: { min: -45, max: 45 }, speedY: { min: -40, max: 4 }, gravityY: 30, alpha: { start: 0.55, end: 0 }, tint: 0x8f8c98 });
@@ -450,7 +456,7 @@ export abstract class Room extends Phaser.Scene {
     this.ui.tips(tips);
     this.aim();
   }
-  private get anyNotes() { return keeps().length > 0 || this.def.journal.some((j) => j.when(this.s)); }
+  private get anyNotes() { return rank(this.def.n) > 0 || keeps().length > 0 || written(this.def.n).length > 0; }
   private hudBook() { return !this.taught.has('journal') && this.anyNotes; }
   /** What the keys do with this in hand, as things stand. Only ever lists what would work now. */
   private grips(): Grip[] {
@@ -464,10 +470,17 @@ export abstract class Room extends Phaser.Scene {
   /** Keys over the hero's own head. */
   protected overHead(...keys: string[]): Tip[] { return [{ ...this.view(this.hero.x, this.hero.y - 48), keys }]; }
 
+  /** The whole book, open where you are. */
   private openJournal() {
-    this.taught.add('journal'); this.halt();
-    const on = (p: 'left' | 'right') => this.def.journal.filter((j) => j.page === p && j.when(this.s)).map((j) => j.entry);
-    this.ui.journal(on('left'), on('right'), keeps(), () => this.go());
+    this.taught.add('journal'); this.halt(); this.jot();
+    const all = this.registry.get('places') as { n: number; name: string; journal: LevelDef['journal'] }[], far = this.places.map((p) => p.n), fresh = unread();
+    // Saves from before there was a book to write in still know what was found.
+    for (const p of all) { const was = far.includes(p.n) && !written(p.n).length ? loadSave(p.n) : null; if (was) writeDown(p.n, p.journal.flatMap((j, i) => (j.when(was.state) ? [i] : []))); }
+    const chapters: Chapter[] = all.filter((p) => far.includes(p.n) && written(p.n).length).sort((a, b) => rank(a.n) - rank(b.n)).map((p) => {
+      const on = (side: 'left' | 'right') => p.journal.flatMap((j, i) => (j.page === side && written(p.n).includes(i) ? [{ ...j.entry, fresh: fresh.includes(`${p.n}.${i}`) }] : []));
+      return { n: p.n, name: p.name, left: on('left'), right: on('right') };
+    });
+    this.ui.journal({ chapters, here: this.def.n, been: far, worn: OUTFITS.indexOf(this.worn), keeps: keeps() }, (n) => markRead(n), () => { this.go(); this.showHud(); });
   }
 
   private nearest() {
@@ -522,8 +535,9 @@ export abstract class Room extends Phaser.Scene {
 
   private fire() {
     const g = this.gearNow;
+    if (g === 'sword') { this.flick = 0.3; return; } // nothing yet: letting go decides what it was
     if (this.stun > 0 || this.cool > 0) return;
-    if (g === 'chain') { if (this.chain.mode === 'idle') this.throwChain(); } else if (g === 'lantern') this.throwFire(); else if (g === 'hammer') this.swing(); else if (g === 'gauntlet') this.remember(); else if (g === 'spear') this.throwSpark(); else if (g === 'sword') this.slash();
+    if (g === 'chain') { if (this.chain.mode === 'idle') this.throwChain(); } else if (g === 'lantern') this.throwFire(); else if (g === 'hammer') this.swing(); else if (g === 'gauntlet') this.remember(); else if (g === 'spear') this.throwSpark();
   }
 
   private turnTo(x: number) { if (Math.abs(x - this.body.x) > 3) this.facing = Math.sign(x - this.body.x); }
@@ -614,6 +628,30 @@ export abstract class Room extends Phaser.Scene {
   }
   /** Draws one jagged fork for a moment. */
   protected arc(a: [number, number], b: [number, number], t = 0.2) { this.arcs.push({ pts: [a, b], t }); }
+
+  /** Metal with lightning loose in it: it spits, and glows blue, until it runs out. */
+  private live: { im: Phaser.GameObjects.Image; t: number; long: number; next: number }[] = [];
+  /** Sends lightning from `from` into something heavy, and leaves it crackling. */
+  protected electrify(im: Phaser.GameObjects.Image, from: [number, number], seconds = 1.4) {
+    const b = im.getBounds(), top: [number, number] = [b.centerX, b.y + 6];
+    for (let i = 0; i < 3; i++) this.arc(from, [b.centerX + (i - 1) * 4, b.y + b.height * (0.1 + i * 0.35)], 0.3 + i * 0.12);
+    audio.play('zap'); audio.play('live'); this.hold = Math.max(this.hold, 0.05); this.trauma.add(0.45); this.flash(top[0], b.centerY, 5, 0x7ad0ff);
+    this.sparks.explode(26, b.centerX, b.centerY); this.live.push({ im, t: seconds, long: seconds, next: 0 });
+  }
+  private sizzle() {
+    for (const q of this.live) {
+      q.t -= STEP; const { im } = q, k = Math.max(0, q.t / q.long), w = im.width / 2, h = im.height;
+      if (q.t <= 0) { im.clearTint(); continue; }
+      im.setTint(Phaser.Display.Color.GetColor(255 - 150 * k, 255 - 40 * k, 255));
+      if ((q.next -= STEP) > 0) continue;
+      q.next = 0.05 + (1 - k) * 0.09;
+      // Up and down the bars, across them, and off the corners.
+      const x = im.x, y = im.y + (1 - im.originY) * h, seen = h - (((im.getData('foot') as number | undefined) ?? im.y) - im.y), at = (): [number, number] => [x + Phaser.Math.Between(-w - 3, w + 3), y - Math.random() * seen * 0.96], a = at(), b = at();
+      this.arc(a, b, 0.09); if (Math.random() < 0.55) this.arc(b, [b[0] + Phaser.Math.Between(-16, 16), b[1] + Phaser.Math.Between(-12, 12)], 0.07);
+      if (Math.random() < 0.4) this.sparks.explode(2, ...a); if (Math.random() < 0.3) this.flash(x, y - h / 2, 2.4 * k + 0.8, 0x7ad0ff);
+    }
+    this.live = this.live.filter((q) => q.t > 0);
+  }
   private drawArcs() {
     const g = this.spark.clear();
     if (!this.arcs.length) return;
@@ -643,8 +681,8 @@ export abstract class Room extends Phaser.Scene {
 
   // ---------------------------------------------------------------- the sword
   private slash() {
-    this.cool = 0.34; this.playAct('attack', 1); this.taught.add('slash'); audio.play('swing'); if (this.lastBlow !== 'burst') this.lastBlow = 'slash';
-    this.time.delayedCall(120, () => {
+    this.cool = 0.3; this.playAct('attack', 3); this.taught.add('slash'); audio.play('swing');
+    this.time.delayedCall(50, () => {
       const x = this.body.x + this.facing * 24, y = this.body.y - 24;
       const s = this.add.sprite(x, y, 'fx', 'slash_dawn_0').setDepth(29).setFlipX(this.facing < 0).setScale(0.8).setBlendMode(Phaser.BlendModes.ADD).play('slash_dawn');
       s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());
@@ -658,20 +696,25 @@ export abstract class Room extends Phaser.Scene {
   }
   /** For things in the air that a blade can catch. */
   protected swung(_x: number, _y: number, _r: number, _n: number) { return false; }
+  /** One button. Press and let go to slash; keep hold and it goes straight into the big swing, with nothing wasted first. */
   private wind() {
-    if (this.gearNow !== 'sword' || !this.awake || this.stun > 0) { this.charge = 0; return; }
+    if (this.gearNow !== 'sword' || !this.awake || this.stun > 0) { this.charge = this.flick = 0; return; }
+    const busy = !!this.act || this.cool > 0;
     if (this.keys.down('use')) {
-      if (this.act || this.cool > 0) return;
-      const was = this.charge; this.charge += STEP;
-      if (was < 0.1 && this.charge >= 0.1) audio.play('gather');
-      if (was < 0.7 && this.charge >= 0.7) { audio.play('charged'); this.flash(this.body.x, this.body.y - 40, 2, 0xffe9a0); }
+      if (busy) return;
+      const was = this.charge; this.charge += STEP; this.flick = 0.3;
+      if (was < 0.14 && this.charge >= 0.14) audio.play('gather');
+      if (was < FULL && this.charge >= FULL) { audio.play('charged'); this.flash(this.body.x, this.body.y - 40, 2, 0xffe9a0); this.sparks.explode(10, this.body.x, this.body.y - 40); }
       const h = this.body, a = Math.random() * 6.3, r = 30 * Math.max(0.3, 1 - this.charge);
-      if (this.charge > 0.1) this.embers.emitParticleAt(h.x + Math.cos(a) * r, h.y - 28 + Math.sin(a) * r, this.charge > 0.7 ? 2 : 1);
-    } else { if (this.charge >= 0.7) this.burst(); this.charge = 0; }
+      if (this.charge > 0.14) this.embers.emitParticleAt(h.x + Math.cos(a) * r, h.y - 28 + Math.sin(a) * r, this.charge > FULL ? 2 : 1);
+      return;
+    }
+    if (this.charge >= FULL) { this.burst(); this.flick = 0; } else if (this.flick > 0) { if (busy) { this.flick -= STEP; return; } this.slash(); this.flick = 0; }
+    this.charge = 0;
   }
   /** The biggest thing in the game. */
   private burst() {
-    this.cool = 0.6; this.playAct('attack', 3); this.lastBlow = 'burst'; this.taught.add('burst');
+    this.cool = 0.6; this.playAct('attack', 3); this.taught.add('burst');
     this.time.delayedCall(90, () => {
       const x = this.body.x + this.facing * 40, y = this.body.y - 26, once = (key: string, px: number, py: number, depth: number, add: boolean) => { const s = this.add.sprite(px, py, 'fx', `${key}_0`).setDepth(depth).setAlpha(0.92).play(key); if (add) s.setBlendMode(Phaser.BlendModes.ADD); s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy()); };
       once('sunburst', x, y, 17, false); once('shock', x, this.body.y - 4, 29, true); once('slash_dawn', this.body.x + this.facing * 22, this.body.y - 28, 30, true);
@@ -774,6 +817,7 @@ export abstract class Room extends Phaser.Scene {
     this.chain.step(this.handAt());
     for (const e of this.echoes) e.step();
     if (this.tape && awake && this.tape.add(b.x, b.y, this.facing, Number(this.hero.frame.name) || 0, this.hero.texture.key.slice(5), this.guardAt, this.braced)) this.playBack();
+    this.sizzle();
     for (const a of this.arcs) a.t -= STEP;
     if (this.arcs.length) this.arcs = this.arcs.filter((a) => a.t > 0);
   }
@@ -783,7 +827,7 @@ export abstract class Room extends Phaser.Scene {
     if (this.mode === 'title' || this.act) return;
     if (this.posed) { if (typeof this.posed === 'string') this.loop(this.posed); else this.pose(...this.posed); return; }
     if (this.braced !== null) this.pose('attack', 4);
-    else if (this.charge > 0.15) this.pose('attack', 2);
+    else if (this.charge > 0.02) this.pose('attack', this.charge > 0.14 ? 2 : 1);
     else if (heaving) this.loop('pull');
     else if (this.stun > 0) this.pose('pull', 3);
     else if (b.stomping) this.pose('jump', 3);

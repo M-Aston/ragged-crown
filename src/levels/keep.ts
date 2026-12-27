@@ -13,7 +13,7 @@ export const LAYOUT = {
   sun: [120, 600],
   mirrors: [{ id: 'a', x: 120, y: 194, hung: false }, { id: 'b', x: 330, y: 194, hung: false }, { id: 'c', x: 330, y: 92, hung: true }],
   eyes: { case: { x: 478, y: 92 }, gate1: { x: 490, y: 142 }, gate2: { x: 800, y: 56 } },
-  shield: 430, gate1: 520, portrait: 900, gate2: 1000, sign: 660, back: 1024, glass: 1400, wake: 1250, exit: 1690,
+  shield: 430, gate1: 520, portrait: 900, gate2: 1000, sign: 660, back: 1024, glass: 1400, wake: 1330, exit: 1690,
 };
 /** Which way each mirror has to lie, in eighths of a turn. */
 export const LIE = { a: 1, b: 3, c: 3 };
@@ -45,7 +45,7 @@ export const PUZZLE: Puzzle = {
     { when: { gate1: false }, focus: [490, 142], lines: ['There\'s another crystal over the gate.', 'The shield turns light, like a mirror does.', 'Stand in the light, aim the shield at the crystal, and hold it there.'] },
     { when: { in3: false }, focus: [800, 56], lines: ['The gate shuts as soon as the crystal goes dark.', 'Someone has to stand here holding the light. It doesn\'t have to be you.', 'Start a recording, switch to the shield and hold the light on the crystal until the six seconds run out. Then walk through.'] },
     { when: { woke: false }, focus: [1400, 160], lines: ['That\'s a big mirror.', 'Your reflection looks a bit off.', 'Walk up to the mirror.'] },
-    { when: { broken: false }, focus: [1400, 160], lines: ['It throws darkness at you.', 'The shield turns that round too.', 'Face it, hold the shield up when it throws, and send the bolts back.'] },
+    { when: { broken: false }, focus: [1400, 160], lines: ['It wants you back in that cell.', 'It won\'t throw while the shield\'s up. Lower it, and be quick.', 'When it winds up to throw, face it and hold the shield up. The bolt goes straight back.'] },
     { when: { out: false }, focus: [1690, 180], lines: ['It\'s gone.', 'There was a door behind the mirror.', 'Go right, through the broken mirror.'] },
   ],
 };
@@ -56,7 +56,10 @@ export const LEVEL: LevelDef = {
   sheets: ['plate_none', 'plate_lantern', 'plate_hammer', 'plate_spear', 'aegis_none', 'aegis_lantern', 'aegis_hammer', 'aegis_spear', 'aegis_shield', 'shade'], boots: () => true,
   journal: [
     { when: (s) => !!s.face, page: 'left', entry: { text: 'The king in the portrait has my face.' } },
-    { when: (s) => !!s.face, page: 'right', entry: { text: '"The crown started talking. Then it started doing the talking. I took off everything it gave me and locked the lot of us away."' } },
-    { when: (s) => !!s.face, page: 'right', entry: { text: 'So that\'s who I am.' } },
+    { when: (s) => !!s.face, page: 'left', entry: { text: '"The crown started talking. Then it started doing the talking. I took off everything it gave me and locked the lot of us away."' } },
+    { when: (s) => !!s.face, page: 'left', entry: { text: 'So that\'s who I am.' } },
+    { when: (s) => !!s.broken, page: 'right', entry: { sketch: 'sk_twin', scale: 1.45, alt: 'You on one side of a mirror, and something in your armour on the other' } },
+    { when: (s) => !!s.broken, page: 'right', entry: { text: 'My reflection stopped copying me. It said I\'d promised to stay down there.' } },
+    { when: (s) => !!s.broken, page: 'right', entry: { text: 'I don\'t remember promising.' } },
   ],
 };
