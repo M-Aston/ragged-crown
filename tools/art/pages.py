@@ -225,6 +225,29 @@ def sk_empty():
     return Ink(104, 52).ground(48).add(soldiers.one('footman', 'rise', 0, 6), 24, 48).add(man('jerkin_none', 'run', 2), 74, 48)
 
 
+def sk_minder():
+    import winding
+    return Ink(96, 76).ground(72).add(winding.one('idle', 0), 48, 72)
+
+
+def sk_lies():
+    k = Ink(84, 58).ground(54)
+    for x in range(14, 62):
+        for d in (0, 1):
+            k.im.putpixel((x, 16 + d + (1 if (x // 6) % 3 == 0 else 0)), (*INKB, 255))
+            if 20 < x < 52:
+                k.im.putpixel((x, 12 + (1 if (x // 5) % 3 == 1 else 0)), (*INKB, 255))
+    for i in range(12):
+        for d in (0, 1):
+            k.im.putpixel((61 - i, 16 - i + d), (*INKB, 255)); k.im.putpixel((61 - i, 17 + i + d), (*INKB, 255))
+    star = ['....#....', '....#....', '...#.#...', '####.####', '.#.....#.', '..#...#..', '..#.#.#..', '.##...##.', '.#.....#.']
+    for j, r in enumerate(star):
+        for i, c in enumerate(r):
+            if c == '#':
+                k.im.putpixel((16 + i, 41 + j), (*INKB, 255))
+    return k
+
+
 def icon(px):
     """The crown on a dark stone, for browser tabs, home screens and the taskbar."""
     w = 32
@@ -241,4 +264,4 @@ def icon(px):
 
 
 ALL = dict(sk_pair=sk_pair, sk_hymn=sk_hymn, parchment=parchment, book=book, sk_tally=sk_tally, sk_rota=sk_rota, sk_key=sk_key, sk_crate=sk_crate,
-           sk_coat=sk_coat, sk_child=sk_child, sk_pool=sk_pool, sk_kneel=sk_kneel, sk_storm=sk_storm, sk_goodbye=sk_goodbye, sk_crown=sk_crown, sk_twin=sk_twin, sk_sword=sk_sword, sk_captain=sk_captain, sk_head=sk_head, sk_empty=sk_empty)
+           sk_coat=sk_coat, sk_child=sk_child, sk_pool=sk_pool, sk_kneel=sk_kneel, sk_storm=sk_storm, sk_goodbye=sk_goodbye, sk_crown=sk_crown, sk_twin=sk_twin, sk_sword=sk_sword, sk_captain=sk_captain, sk_head=sk_head, sk_empty=sk_empty, sk_minder=sk_minder, sk_lies=sk_lies)

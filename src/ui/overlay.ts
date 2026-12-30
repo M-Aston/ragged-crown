@@ -28,7 +28,7 @@ type Frames = Record<string, { frame: { x: number; y: number; w: number; h: numb
 const KEEPS = ['A toy knight', 'A red ribbon', 'A music box', 'A wooden sword', 'A paper crown', 'A kite', 'A child\'s drawing of someone in a crown'];
 const CLOTHES = ['prisoner', 'jerkin_none', 'studded_none', 'mail_none', 'runed_none', 'plate_none', 'aegis_none', 'dawn'];
 /** The castle cut in half, bottom to top: where each place goes on the map in the front of the journal. */
-const ROOMS: [n: number, x: number, y: number, w: number, h: number][] = [[1, 8, 162, 28, 14], [11, 40, 166, 42, 9], [2, 86, 160, 42, 15], [12, 130, 134, 12, 34], [3, 78, 132, 46, 21], [13, 60, 124, 11, 32], [4, 6, 124, 48, 18], [14, 20, 108, 44, 10], [5, 76, 98, 46, 26], [15, 34, 88, 36, 13], [6, 6, 56, 24, 45], [16, 34, 66, 28, 7], [18, 64, 74, 26, 6], [7, 92, 52, 38, 36], [17, 62, 40, 58, 8], [8, 36, 8, 50, 27]];
+const ROOMS: [n: number, x: number, y: number, w: number, h: number][] = [[1, 8, 162, 28, 14], [11, 40, 166, 42, 9], [2, 86, 160, 42, 15], [12, 130, 134, 12, 34], [19, 126, 96, 16, 32], [3, 78, 132, 46, 21], [13, 60, 124, 11, 32], [4, 6, 124, 48, 18], [14, 20, 108, 44, 10], [5, 76, 98, 46, 26], [15, 34, 88, 36, 13], [6, 6, 56, 24, 45], [16, 34, 66, 28, 7], [18, 64, 74, 26, 6], [7, 92, 52, 38, 36], [17, 62, 40, 58, 8], [8, 36, 8, 50, 27]];
 const PAD: Record<string, string> = { E: 'X', Space: 'A', Click: 'RT', Hold: 'RT', S: '↓', A: '←', D: '→', Tab: 'Back', H: 'Y', Q: 'B', 1: 'LB', 2: 'RB', 3: 'RB', F: 'RT', 'Hold H': 'Hold Y', 'Hold E': 'Hold X', 'Hold F': 'Hold RT', 'Hold S': 'Hold ↓' };
 
 /** All lettering and menus. Page elements rather than sprites, so they stay sharp and work with a screen reader. */

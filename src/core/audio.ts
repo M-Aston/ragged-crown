@@ -220,6 +220,17 @@ class Sound {
       () => { this.noise(0.6, 380, 900, { vol: 0.2, filter: 'bandpass', q: 3, attack: 0.1 }); this.tone(220, 0.55, { type: 'triangle', vol: 0.05, slide: 146 }); },
       () => { for (let i = 0; i < 3; i++) this.noise(0.07, 2400, 700, { vol: 0.17, at: i * 0.16, wet: 0.3 }); [73.4, 77.8].forEach((f) => this.tone(f, 0.8, { type: 'sawtooth', vol: 0.05, slide: f * 1.5, attack: 0.3, wet: 0.4 })); },
     ][n]?.(),
+    // The Minder. A step, from right beside you (0) to several rooms off (3), and the keys on its belt.
+    tread: (n) => { const k = [1, 0.5, 0.24, 0.1][n] ?? 0.06; this.tone(rnd(50, 56), 0.42, { vol: 0.6 * k, slide: 27, wet: 0.2 + n * 0.25 }); this.noise(0.2, 420 - n * 90, 90, { vol: 0.24 * k, wet: 0.2 + n * 0.2 }); if (n < 2) { this.metal(rnd(150, 170), 0.3, 0.035 * k, 0.03); this.rattle(2, 0.12, 0.022 * k); } },
+    // It's seen the light: two notes hummed through a helmet.
+    notice: (n) => { const k = n ? 0.5 : 1; [98, 116.5].forEach((f, i) => { this.tone(f, 0.75, { type: 'triangle', vol: 0.15 * k, at: i * 0.34, attack: 0.1, wet: 0.6 }); this.tone(f * 2.01, 0.6, { vol: 0.035 * k, at: i * 0.34, attack: 0.1, wet: 0.8 }); }); },
+    // Half of the king's tune, slowly, the way you'd hum it to get somebody to sleep.
+    hum: () => { [294, 349, 440, 392].forEach((f, i) => { this.tone(f / 2, 0.95, { type: 'triangle', vol: 0.13, at: i * 0.46, attack: 0.12, wet: 0.6 }); this.tone(f, 0.8, { vol: 0.022, at: i * 0.46, attack: 0.14, wet: 0.9 }); }); },
+    armful: () => { this.metal(170, 0.5, 0.09); this.noise(0.35, 500, 1100, { vol: 0.12, attack: 0.08 }); this.tone(74, 0.4, { vol: 0.3, slide: 52 }); },
+    stoop: () => { this.metal(rnd(150, 180), 0.6, 0.05); this.noise(0.5, 260, 130, { vol: 0.12, attack: 0.12, wet: 0.3 }); },
+    // A wall moving, somewhere you aren't.
+    elsewhere: () => { this.noise(1.1, 210, 95, { vol: 0.13, attack: 0.25, wet: 1 }); this.tone(47, 0.9, { vol: 0.14, slide: 36, at: 0.75, wet: 0.9 }); },
+    gust: () => { this.noise(1.5, 420, 1500, { vol: 0.13, filter: 'bandpass', q: 1.3, attack: 0.4, wet: 0.4 }); this.noise(0.25, 3600, 900, { vol: 0.05, filter: 'highpass', at: 0.35 }); },
     kneel: () => { this.metal(rnd(210, 260), 0.35, 0.06); this.noise(0.1, 500, 160, { vol: 0.16 }); },
     giggle: () => { [880, 1047, 988, 1175].forEach((f, i) => this.tone(f * rnd(0.98, 1.02), 0.12, { vol: 0.022, slide: f * 1.12, at: i * 0.11, attack: 0.02, wet: 0.9 })); },
     birds: () => { for (let i = 0; i < 5; i++) this.tone(rnd(2100, 3200), 0.09, { vol: 0.018, slide: rnd(2400, 3900), at: i * rnd(0.09, 0.16), attack: 0.01, wet: 0.5 }); },
@@ -347,7 +358,7 @@ class Sound {
   }
 
   private tickMusic() {
-    const b = this.beat++, scale = { 1: [147, 175, 196, 220, 262, 294, 349], 2: [147, 165, 175, 220, 233, 294, 330], 3: [131, 147, 175, 196, 262, 294, 392], 4: [147, 156, 196, 220, 233, 294, 311], 5: [147, 165, 196, 220, 247, 294, 330], 6: [131, 156, 175, 196, 233, 262, 311], 7: [165, 185, 220, 247, 277, 330, 370], 8: [147, 175, 185, 220, 262, 277, 349] }[this.theme] ?? [147, 175, 196, 220, 262, 294, 349];
+    const b = this.beat++, scale = { 9: [139, 147, 175, 208, 220, 277, 294], 1: [147, 175, 196, 220, 262, 294, 349], 2: [147, 165, 175, 220, 233, 294, 330], 3: [131, 147, 175, 196, 262, 294, 392], 4: [147, 156, 196, 220, 233, 294, 311], 5: [147, 165, 196, 220, 247, 294, 330], 6: [131, 156, 175, 196, 233, 262, 311], 7: [165, 185, 220, 247, 277, 330, 370], 8: [147, 175, 185, 220, 262, 277, 349] }[this.theme] ?? [147, 175, 196, 220, 262, 294, 349];
     const send = (f: number, d: number, v: number, type: OscillatorType = 'triangle') => { this.tone(f, d, { vol: v, type, attack: 0.02 }, this.music); };
     if (this.songName) return; // a piece is playing; the drone stays, the idle notes don't
     if (b % 4 === 0 && Math.random() < 0.8) send(scale[Math.floor(rnd(0, scale.length))], 2.6, 0.07);

@@ -8,6 +8,7 @@ import { LAYOUT as L5 } from '../levels/library.ts';
 import { ANSWER, LAYOUT as L1 } from '../levels/oubliette.ts';
 import { LAYOUT as L8 } from '../levels/throne.ts';
 import { after, CELL, ROAD } from '../levels/order.ts';
+import { bottom, cellX, floorOf, MID, PX } from '../levels/maze.ts';
 
 import { keepSave } from './saves.ts';
 
@@ -358,6 +359,51 @@ function wall(p: Player) {
   p.walk(3600); p.down('KeyF'); p.until('caught', () => S().hooked?.id === 'hand', 60); p.tick(70); p.at('pulling'); p.until('pulled up', () => S().mode === 'cine', 400); p.up('KeyF'); p.tick(60); p.at('pulled up'); p.tick(110); p.at('out he gets'); p.tick(180); p.at('salute'); p.tick(140); p.at('bridge'); p.until('the bridge', () => S().mode === 'play', 400); p.expect('not saved', p.s.captain);
   p.tick(30); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
 }
+/** Finds the way out of the Winding by the stars, using only the keys. The doors move while it's going, so it looks again in every place. */
+function starwalk(p: Player, enough: () => boolean = () => false) {
+  const S = () => p.scene, rock = (x: number, y: number) => S().world.solids.some((q: any) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h), gap = (x: number) => !rock(x, p.y + 4) && !S().world.platforms.some((q: any) => Math.abs(q.top - p.y) < 2 && x > q.from + 5 && x < q.to - 5), over = () => enough() || p.s.out || S().mode !== 'play'; let caught = 0;
+  const keys = (dir: number, jump = false, down = false) => { p.up('KeyA', 'KeyD', 'Space', 'KeyS'); if (dir) p.down(dir > 0 ? 'KeyD' : 'KeyA'); if (down) p.down('KeyS'); if (jump) { p.down('Space'); } };
+  const air = () => { for (let k = 0; k < 120 && !S().body.grounded; k++) p.tick(); };
+  const run = (x: number, F: number) => { p.until(`run to ${x}`, () => { if (over() || Math.abs(p.x - x) <= 3) return true; const d = Math.sign(x - p.x); if (!S().body.grounded) { p.down(d > 0 ? 'KeyD' : 'KeyA'); return false; } if (p.y < F - 2 && rock(p.x + d * 9, p.y - 32) && !rock(p.x + d * 11, p.y - 6)) keys(0, false, true); else keys(d, rock(p.x + d * 11, p.y - 6) || (gap(p.x + d * 7) && Math.abs(p.y - F) < 2)); return false; }, 1500); keys(0); air(); };
+  const climb = (X: number, Y: number) => { p.until(`climb to ${Y}`, () => { if (over() || p.y <= Y + 1) return true; const d = Math.abs(p.x - X) > 3 ? Math.sign(X - p.x) : 0; if (S().body.grounded) { keys(d); p.tick(); keys(d, true); } else { p.up('KeyA', 'KeyD'); if (d) p.down(d > 0 ? 'KeyD' : 'KeyA'); } return false; }, 900); p.up('KeyA', 'KeyD'); air(); keys(0); p.expect(`missed ${Y}`, over() || Math.abs(p.y - Y) < 2); };
+  const drop = (X: number, Y: number) => { p.until(`drop to ${Y}`, () => { if (over() || p.y >= Y - 1) return true; keys(Math.abs(p.x - X) > 3 ? Math.sign(X - p.x) : 0, false, S().body.grounded); return false; }, 900); keys(0); air(); };
+  for (let n = 0; n < 160; n++) {
+    // It doesn't look out for the Minder, so now and then it walks into it and has to start again from the fire.
+    if (S().mode === 'cine' && p.s.fire && !p.s.out && ++caught < 9) { p.up('KeyA', 'KeyD', 'Space', 'KeyS'); p.until('put down by the fire', () => S().mode === 'play', 900); p.tick(20); S().times = caught; }
+    if (over()) break;
+    const m = S().m, q = m.places[S().now], F0 = floorOf(bottom(q)), row = q.h > 1 && p.y < F0 - 60 ? q.r + Math.round((p.y - floorOf(q.r)) / (floorOf(1) - floorOf(0))) : bottom(q), col = Math.min(q.c + q.w - 1, Math.max(q.c, Math.floor((p.x - cellX(0)) / PX)));
+    if (q.id === m.end) { p.down('KeyD'); p.until('the way out', () => p.s.out, 400); p.up('KeyD'); break; }
+    const d = m.star[q.id], mine = d.a === q.id, c = d.way === 'H' && !mine ? d.c + 1 : d.c, r = d.way === 'V' && !mine ? bottom(q) : d.r, F = floorOf(r), X = cellX(c) + MID, stair = q.kind === 'stair';
+    if (!stair && r > row) { run(cellX(col) + MID, p.y); drop(p.x, F0); if (r < bottom(q)) { run(X, p.y); climb(X, F); } } else if (!stair && r < row) { if (row < bottom(q)) { run(cellX(col) + MID, p.y); drop(p.x, F0); } run(X, p.y); climb(X, F); }
+    if (d.way === 'H') run(cellX(d.c + 1) + (mine ? 30 : -30), F); else if (mine) { run(X, F); drop(X, floorOf(bottom(m.places[d.b]))); } else { run(X, p.y); climb(X, floorOf(d.r)); run(X + 48, p.y); }
+    p.up('KeyA', 'KeyD', 'Space', 'KeyS'); if (!over()) p.expect(`went the wrong way from ${q.kind}`, S().now !== q.id); p.tick(4);
+  }
+}
+function winding(p: Player) {
+  const S = () => p.scene;
+  p.tick(40); p.at('gate'); p.tap('Digit2'); p.tick(20); p.at('lantern'); const doors = [...S().m.open].join();
+  // Two doors in, then stand there with the lantern lit until it comes.
+  starwalk(p, () => S().crossed >= 2 && S().body.grounded); p.up('KeyA', 'KeyD', 'Space', 'KeyS'); p.tick(60); p.expect('no doors moved', [...S().m.open].join() !== doors); p.tap('Digit2'); p.until('it turns up', () => S().minder.mood !== 'gone', 600); p.at('it wakes');
+  const m = S().m, hall = m.places.find((q: any) => ['corridor', 'gallery', 'works'].includes(q.kind) ); S().body.put(cellX(hall.c + 1) + 20, floorOf(hall.r)); p.tick(30);
+  for (let i = 0; i < 3600 && S().minder.at !== S().now; i++) p.tick(); if (S().minder.at !== S().now) { S().minder.put(hall.id, p.x + 90); S().minder.mood = 'walk'; } p.tick(50); p.at('it comes'); p.until('taken', () => S().mode === 'cine', 1500); p.tick(25); p.at('taken'); p.tick(60); p.at('lifted'); p.until('sent back', () => S().mode === 'out', 300);
+}
+/** After the Minder has carried you off, the room starts again as a new maze. */
+function rewound(p: Player, first: number) {
+  const S = () => p.scene, put = (f: string) => { const q = S().m.places.find((o: any) => o.find === f); S().body.put(cellX(q.c) + 118, floorOf(q.r)); p.tick(50); return q; };
+  p.expect('the same maze again', S().m.seed !== first && p.s.seed === S().m.seed); p.expect('nobody was put down', S().mode === 'cine'); p.tick(60); p.at('put down'); p.until('on your feet', () => S().mode === 'play', 400); p.at('a new maze'); S().minder.leave(); S().wake = 999;
+  for (const f of ['den', 'cell', 'head', 'supper']) { const q = put(f); p.walk(cellX(q.c) + (S().m.could.some((d: any, i: number) => S().m.open.has(i) && d.way === 'H' && d.b === q.id) ? 150 : 70)); p.tick(30); p.expect(`${f} not found`, p.s[f]); p.at(f); }
+  { put('hand'); const u = S().uses.find((o: any) => o.id.endsWith(':hand')); p.walk(u.x); p.tap('KeyE'); p.expect('the door', p.s.hand); p.tick(20); p.at('hand'); p.tick(80); }
+  // Hidden between two shelves with the light out, it goes straight past.
+  const lib = S().m.places.find((q: any) => S().f.rooms[q.id].gaps.length); if (lib) {
+    const x = S().f.rooms[lib.id].gaps[0], F = floorOf(lib.r), g = S().minder; S().body.put(x, F); p.tick(50); p.tap('KeyE'); p.expect('not hidden', S().hid !== null); const side = x - cellX(lib.c) > lib.w * PX / 2 ? -1 : 1; g.put(lib.id, x - side * 60); g.mood = 'walk'; g.goal = { at: lib.id, x: x + side * 70 }; let near = 999; for (let i = 0; i < 240; i++) { p.tick(); near = Math.min(near, Math.abs(g.x - x)); if (i === 60) p.at('hidden'); } p.expect(`it never came past, ${near.toFixed(0)}`, near < 5); p.expect('found in the gap', S().mode === 'play'); g.leave(); p.tap('KeyD', 14); p.expect('still hidden', S().hid === null);
+  }
+  // With the fire lit it puts you down beside it, in the same maze.
+  const seed = S().m.seed, hearth = put('fire'); const u = S().uses.find((o: any) => o.id.endsWith(':fire')); p.walk(u.x + (u.x > cellX(hearth.c) + 118 ? -18 : 18)); p.tap('KeyE'); p.expect('no fire', p.s.fire); p.tick(30); p.at('fire');
+  { const hall = S().m.places.find((q: any) => q.kind === 'corridor'), x = cellX(hall.c + 1) + 20; S().body.put(x, floorOf(hall.r)); p.tick(50); const g = S().minder; g.put(hall.id, x + 60); g.mood = 'walk'; p.tap('Digit2'); } p.until('taken again', () => S().mode === 'cine', 300); p.until('by the fire', () => S().mode === 'play' && S().now === hearth.id, 600); p.expect('the maze changed', S().m.seed === seed); p.at('by the fire'); p.tap('Digit1');
+  // And then really walk out.
+  S().wake = 4;
+  S().body.put(...(S().def.start as [number, number])); p.tick(10); starwalk(p); p.at(`caught ${S().times ?? 0} more times`); p.expect(`never got out, ${S().mode} in ${S().m.places[S().now].kind}, minder ${S().minder.mood} at ${S().minder.at}, you at ${S().now}, crossed ${S().crossed}`, p.s.out);
+}
 function gallery(p: Player) {
   p.tick(30); p.at('arrive'); p.walk(150); p.tap('Digit6'); p.down('KeyF'); p.until('light', () => p.s.eye, 90); p.at('light'); p.up('KeyF'); p.tick(80); p.down('KeyD'); p.until('first window', () => p.x > 640); p.at('windows'); p.until('third window', () => p.x > 1060); p.at('middle'); p.until('last window', () => p.x > 1668); p.up('KeyD'); p.tick(20); p.at('last'); p.walk(1790); p.tap('KeyE'); p.tick(60); p.at('keepsake'); p.tick(60); p.down('KeyD'); p.until('out', () => p.s.out, 900); p.up('KeyD');
 }
@@ -365,7 +411,7 @@ function cell(p: Player) { p.tick(340); p.at('chained'); p.tick(200); p.at('tall
 function road(p: Player) { p.tick(40); p.at('gate'); p.down('KeyD'); p.until('first piece', () => p.x > 520); p.at('shed'); p.until('walk', () => p.x > 1240); p.at('nearly'); p.until('home', () => p.s.out, 900); p.up('KeyD'); p.tick(120); p.at('running'); p.tick(260); p.at('home'); }
 
 /** By number, as in `order.ts`. Nine is the last room again, with the other ending. */
-const RUNS: Record<number, (p: Player) => void> = { 1: oubliette, 2: gaol, 3: cistern, 4: forge, 5: library, 6: chapel, 7: keep, 8: throne, 9: (p) => throne(p, true), 11: drains, 12: stairs, 13: wellhouse, 14: armoury, 15: court, 16: highwalk, 17: gallery, 18: wall, 21: cell, 22: road };
+const RUNS: Record<number, (p: Player) => void> = { 1: oubliette, 2: gaol, 3: cistern, 4: forge, 5: library, 6: chapel, 7: keep, 8: throne, 9: (p) => throne(p, true), 11: drains, 12: stairs, 13: wellhouse, 14: armoury, 15: court, 16: highwalk, 17: gallery, 18: wall, 19: winding, 21: cell, 22: road };
 /** Where each should lead. The two endings lead to the title. */
 const NEXT = (n: number) => (n === 8 ? ROAD : n === 9 ? CELL : after(n));
 
@@ -378,6 +424,7 @@ export async function playthrough(game: Phaser.Game, level = 1, stopAt = '') {
     p.tick(3); localStorage.removeItem('ragged-crown.save'); now.goto(n); p.tick(2);
     for (let i = 0; i < 300 && !started(keyOf(n)); i++) { p.tick(); await rest(); }
     RUNS[level](p);
+    if (level === 19) { const was = p.scene.m.seed; p.tick(60); for (let i = 0; i < 300 && !(started('Winding') && p.scene.m.seed !== was); i++) { p.tick(); await rest(); } rewound(p, was); }
     const to = NEXT(n === level ? n : level);
     if (to) { for (let i = 0; i < 900 && !started(keyOf(to)); i++) { p.tick(); await rest(); } p.expect(`never got to ${keyOf(to)}`, started(keyOf(to))); p.expect('a menu got in the way', !p.menu); p.at(`on to ${keyOf(to)}`); } else { p.until('ending', () => p.menu, 900); p.at('fin'); }
   } catch (e) { if (e !== STOP) p.log.push(String(e), ...(e instanceof TypeError ? [String(e.stack).split('\n').slice(1, 9).join(' < ')] : [])); } finally { restore(); if (!stopAt) game.loop.wake(); }

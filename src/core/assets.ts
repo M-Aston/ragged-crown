@@ -10,7 +10,7 @@ export interface HeroMeta {
 /** Shared art plus one outfit. Only the outfit in use is ever loaded. */
 export function loadCommon(scene: Phaser.Scene, tiles: string, ...sheets: string[]) {
   const l = scene.load;
-  if (!scene.textures.exists(tiles)) l.spritesheet({ key: tiles, url: `${A}tiles/${tiles}.png`, normalMap: `${A}tiles/${tiles}_n.png`, frameConfig: { frameWidth: TILE, frameHeight: TILE } });
+  loadTiles(scene, tiles);
   for (const tier of sheets) if (!scene.textures.exists(`hero-${tier}`)) l.spritesheet({ key: `hero-${tier}`, url: `${A}hero/${tier}.png`, normalMap: `${A}hero/${tier}_n.png`, frameConfig: { frameWidth: 112, frameHeight: 80 } });
   if (scene.textures.exists('props')) return;
   l.json('heroMeta', `${A}hero/hero.json`);
@@ -19,6 +19,11 @@ export function loadCommon(scene: Phaser.Scene, tiles: string, ...sheets: string
   l.json('propsAtlas', `${A}props/props.json`); l.json('uiAtlas', `${A}ui/ui.json`); // for the page overlay
   l.atlas('ui', `${A}ui/ui.png`, `${A}ui/ui.json`);
 }
+
+/** One more kind of wall, for places that need several. */
+export function loadTiles(scene: Phaser.Scene, tiles: string) { if (!scene.textures.exists(tiles)) scene.load.spritesheet({ key: tiles, url: `${A}tiles/${tiles}.png`, normalMap: `${A}tiles/${tiles}_n.png`, frameConfig: { frameWidth: TILE, frameHeight: TILE } }); }
+/** The things that only the Winding has: frame sizes by name. */
+export function loadWinding(scene: Phaser.Scene) { for (const [key, frameWidth, frameHeight] of [['minder', 96, 80], ['cog_small', 54, 54], ['cog_big', 90, 90]] as const) if (!scene.textures.exists(key)) scene.load.spritesheet({ key, url: `${A}winding/${key}.png`, normalMap: `${A}winding/${key}_n.png`, frameConfig: { frameWidth, frameHeight } }); }
 
 export function loadSky(scene: Phaser.Scene, name: string) { if (!scene.textures.exists(`sky-${name}`)) scene.load.image(`sky-${name}`, `${A}sky/${name}.png`); }
 

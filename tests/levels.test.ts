@@ -15,6 +15,9 @@ import { after, ORDER } from '../src/levels/order.ts';
 import { DUEL, PASSAGES } from '../src/levels/passages.ts';
 import * as throne from '../src/levels/throne.ts';
 import { CAPTAIN, FLOOR, WALL } from '../src/levels/wall.ts';
+import { apart, bottom, cellX, doorsOf, floorOf, make, other, rng, shift, trail } from '../src/levels/maze.ts';
+import { Minder } from '../src/levels/minder.ts';
+import * as winding from '../src/levels/winding.ts';
 import { apply, matches, type Puzzle, type State } from '../src/puzzles/machine.ts';
 
 const id = (s: State) => JSON.stringify(s);
@@ -35,7 +38,7 @@ function explore(p: Puzzle, skip: (event: string, s: State) => boolean = () => f
 }
 const wins = (p: Puzzle, skip?: Parameters<typeof explore>[1]) => [...explore(p, skip).seen.values()].filter((s) => matches(s, p.goal));
 
-for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge, library, chapel, keep, throne, ...Object.fromEntries([...PASSAGES, WALL].map((p) => [p.name, { PUZZLE: p.puzzle, LEVEL: p }])) })) {
+for (const [name, { PUZZLE, LEVEL }] of Object.entries({ oubliette, gaol, cistern, forge, library, chapel, keep, throne, winding, ...Object.fromEntries([...PASSAGES, WALL].map((p) => [p.name, { PUZZLE: p.puzzle, LEVEL: p }])) })) {
   const { seen, from } = explore(PUZZLE);
   test(`${name}: the exit can be reached from every one of ${seen.size} states`, () => {
     const ok = new Set([...seen].filter(([, s]) => matches(s, PUZZLE.goal)).map(([k]) => k)), todo = [...ok];
@@ -157,11 +160,11 @@ test('every ledge in the library and the steeple can be jumped to from the one b
 });
 
 test('every sprite sheet a level asks for has been drawn', () => {
-  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL]) for (const s of l.sheets) assert.ok(existsSync(new URL(`../public/assets/hero/${s}.png`, import.meta.url)), s);
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne, winding].map((m) => m.LEVEL), ...PASSAGES, WALL]) for (const s of l.sheets) assert.ok(existsSync(new URL(`../public/assets/hero/${s}.png`, import.meta.url)), s);
 });
 
 test('the castle joins up: what you walk out wearing and holding is what you walk in with', () => {
-  const all = [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL];
+  const all = [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne, winding].map((m) => m.LEVEL), ...PASSAGES, WALL];
   assert.deepEqual([...ORDER].sort((a, b) => a - b), all.map((l) => l.n).sort((a, b) => a - b));
   for (const n of ORDER) {
     const here = all.find((l) => l.n === n)!, next = all.find((l) => l.n === after(n)); if (!next) continue;
@@ -198,7 +201,7 @@ test('throne: there is no way past the sword without the sword', () => {
 });
 
 test('the journal: every place has something to write down, and every drawing exists', () => {
-  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne].map((m) => m.LEVEL), ...PASSAGES, WALL]) {
+  for (const l of [...[oubliette, gaol, cistern, forge, library, chapel, keep, throne, winding].map((m) => m.LEVEL), ...PASSAGES, WALL]) {
     assert.ok(l.journal.length, l.name);
     assert.ok(wins(l.puzzle).some((end) => l.journal.every((j) => j.when(end))), l.name);
     for (const j of l.journal) if (j.entry.sketch) assert.ok(existsSync(new URL(`../public/assets/pages/${j.entry.sketch}.png`, import.meta.url)), j.entry.sketch);
@@ -219,4 +222,38 @@ test('the Castle Wall: everybody stands on something, nobody is pushed off it, a
   }
   assert.ok(b.x >= WALL.exit.x, `stopped at ${b.x.toFixed(0)}`); assert.ok(CAPTAIN.far - CAPTAIN.edge > 82, 'the last gap must need the bridge');
   needs(WALL.puzzle, 'hang', 'rescue');
+});
+
+const MAZES = Array.from({ length: 40 }, (_, i) => i + 1);
+test('the Winding: every maze can be finished by the stars while its doors move, and the arrows always lie', () => {
+  for (const seed of MAZES) {
+    const rnd = rng(seed); let m = make(seed), at = m.start, n = 0; assert.equal(trail(m).at(-1), m.end); assert.deepEqual(make(seed).open, m.open);
+    for (const p of m.places) { if (p.find) assert.equal(doorsOf(m, p.id).length, 1); const d = m.arrow[p.id]; if (d) assert.equal(m.far[other(d, p.id)], m.far[p.id] + 1, 'an arrow told the truth'); }
+    while (at !== m.end && n++ < 40) {
+      at = other(m.star[at]!, at); const s = shift(m, at, rnd); if (!s) continue;
+      assert.equal(s.far[at], m.far[at]); assert.equal(s.star[at], m.star[at]); assert.equal(s.arrow[at], m.arrow[at]); assert.deepEqual(doorsOf(s, at), doorsOf(m, at)); assert.ok(s.far.every((k) => k >= 0)); m = s;
+    }
+    assert.equal(at, m.end, `stuck in ${seed}`);
+  }
+});
+test('the Winding: a door that moves only changes the places it touches, and everything in them stands on something', () => {
+  for (const seed of MAZES.slice(0, 12)) {
+    const m = make(seed), a = winding.furnish(m), s = shift(m, 0, rng(seed)); const floors = (map: string[], x: number, y: number) => map[Math.floor(y / 16)][Math.floor(x / 16)] === '#' && map[Math.floor(y / 16) - 1][Math.floor(x / 16)] !== '#';
+    for (const [i, r] of a.rooms.entries()) { const p = m.places[i], F = floorOf(bottom(p)); for (const x of [...r.gaps, ...r.kings]) assert.ok(floors(a.map, x - 12, F) && floors(a.map, x + 12, F), `${seed}: ${p.kind} at ${x}`); if (p.kind === 'roof') assert.equal(r.star, null); }
+    if (s) assert.deepEqual(winding.furnish(s).rooms[0], a.rooms[0]);
+  }
+});
+test('the Winding: the Minder comes to a light, leaves the dark alone, and never gets stuck or lost in the rock', () => {
+  let came = 0, asked = 0;
+  for (const seed of MAZES.slice(0, 8)) {
+    const m = make(seed), f = winding.furnish(m), solids = solidsOf(f.map), g = new Minder(m, f.map, f.rooms.map((r) => r.kings), rng(seed));
+    for (const p of m.places.filter((q) => ['corridor', 'library', 'gallery', 'crawl'].includes(q.kind))) {
+      const you = { x: cellX(p.c) + 100, y: floorOf(p.r), at: p.id, lit: true, moving: false, hid: false }; assert.ok(g.arrive(you)); assert.ok(apart(m, g.at, p.id) >= 2, 'it turned up too close');
+      let caught = false, still = 0, x = g.x; const near = !!g.route(g.at, p.id);
+      for (let i = 0; i < 60 * 90 && !caught; i++) { g.step(you); if (g.mood === 'gone') break; still = Math.abs(g.x - x) < 0.01 && g.mood === 'walk' ? still + 1 : 0; x = g.x; assert.ok(still < 120, `${seed}: stuck in ${m.places[g.at].kind}`); assert.ok(!solids.some((s) => g.x > s.x && g.x < s.x + s.w && g.y - 20 > s.y && g.y - 20 < s.y + s.h), `${seed}: in the rock`); caught = g.has(you); }
+      if (p.kind === 'crawl') assert.ok(!caught, 'it got into a crawlspace'); else if (near) { asked++; if (caught) came++; }
+      if (p.kind === 'library') { g.put(p.id, you.x + 60); g.mood = 'walk'; assert.ok(!g.has({ ...you, x: g.x, hid: true }), 'found between the shelves'); }
+    }
+  }
+  assert.ok(asked > 10 && came === asked, `came ${came} times out of ${asked}`);
 });

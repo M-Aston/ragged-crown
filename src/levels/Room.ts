@@ -162,7 +162,7 @@ export abstract class Room extends Phaser.Scene {
 
     this.lights.enable().setAmbientColor(def.ambient);
     if (def.sky) this.add.image(0, 0, `sky-${def.sky}`).setOrigin(0).setScrollFactor(0).setDepth(-5);
-    const grids = buildTiles(this, def.tiles, def.map); this.bare = [];
+    const grids = this.tiled(); this.bare = [];
     this.heroLight = this.lights.addLight(0, 0, 78, 0xffd0a0, 1.25, 24);
     this.flashLight = this.lights.addLight(0, 0, 220, 0xffd9a0, 0, 26);
     this.hintLight = this.lights.addLight(0, 0, 60, 0xb8f4ff, 0, 18);
@@ -181,7 +181,7 @@ export abstract class Room extends Phaser.Scene {
 
     this.build();
     this.machine.onEmit((e) => { if (e === 'save') { this.save(); this.stuck = 0; this.jot(); } else this.react(e); });
-    this.sync(); this.worn = def.outfit(this.s); this.solids(); this.cover(grids);
+    this.sync(); this.worn = def.outfit(this.s); this.solids(); if (grids) this.cover(grids);
     if (this.gearNow === 'chain') this.chain.hang(this.handAt()); else if (this.gearNow) this.chain.stow();
     this.was = { x: this.body.x, y: this.body.y };
     const eye = this.look(); this.camX = this.clampX(eye.x - VIEW_W / 2); this.camY = this.clampY(eye.y - VIEW_H / 2);
@@ -194,6 +194,10 @@ export abstract class Room extends Phaser.Scene {
     });
   }
 
+  /** Draws the walls. Null if a level draws its own. */
+  protected tiled(): ReturnType<typeof buildTiles> | null { return buildTiles(this, this.def.tiles, this.def.map); }
+  /** The map has changed under everybody's feet. */
+  protected remap() { this.base = solidsOf(this.def.map); this.solids(); }
   /** Parts of the rock that have something of their own drawn on them. */
   protected bare: Rect[] = [];
   /** Puts the rock in front of whatever moves. */

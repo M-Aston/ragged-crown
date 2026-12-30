@@ -8,7 +8,7 @@
 |---|---|
 | Genre | Puzzle platformer / escape room with light combat |
 | Platform | Desktop web browser (keyboard and mouse, gamepad). Touch is out of scope for v1 |
-| Length | 8 main rooms joined by 8 passages, about 3 to 4 hours on a first run (target, to be playtested) |
+| Length | 8 main rooms joined by 9 passages, about 3 to 4 hours on a first run (target, to be playtested) |
 | Session | No level screens. You walk from place to place, with an autosave after every solved step |
 | Tone | Rustic medieval that turns into high fantasy as you climb. Dry humour, never grim |
 | Tech | Phaser 4.3, TypeScript, Vite |
@@ -167,7 +167,7 @@ Hints cost nothing. "Hold H" only shows after 50 seconds without progress and 7 
 
 ## 8. The rest of the castle
 
-The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *Well House*, Under-Forge, *Armoury*, Sealed Library, *Rain Court*, Storm Chapel, *High Walk*, *Castle Wall*, Mirror Keep, *Long Gallery*, Throne. The eight in italics are passages. You always leave one place and enter the next wearing and holding the same things.
+The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, *The Winding*, Drowned Cistern, *Well House*, Under-Forge, *Armoury*, Sealed Library, *Rain Court*, Storm Chapel, *High Walk*, *Castle Wall*, Mirror Keep, *Long Gallery*, Throne. The nine in italics are passages. You always leave one place and enter the next wearing and holding the same things.
 
 ### The passages (built)
 
@@ -175,6 +175,7 @@ The order is Oubliette, *Drains*, Gaol Row, *Guard Stairs*, Drowned Cistern, *We
 |---|---|---|
 | **The Drains** | Pull a gate open, find a key and a coat in the laundry, climb out | He leaves his coat in the tub |
 | **The Guard Stairs** | Burn webs, swing a ledge down with the chain | He sends the child back |
+| **The Winding** | Find the way through a maze that's laid out afresh each time and moves its doors behind you. The scratched arrows lie, the chalk stars don't, and the lantern that shows the stars brings the Minder | Whose handwriting the arrows are in, and who's been leaving stars |
 | **The Well House** | Stomp through a slab, burn roots, climb the shaft | The black pool. You're wearing the crown in it |
 | **The Armoury** | Smash through walls, take the mail | A knight still kneeling. The suits salute once you have it on |
 | **The Rain Court** | Leave an echo on a plate, then fight the Storm Knight | He gives the knight the plate and tells them to let nobody through |

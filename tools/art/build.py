@@ -2,9 +2,9 @@
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from core import *
-import hero, soldiers, tiles, props, props2, props3, props4, pages, fx, ui, scenes, sky
+import hero, soldiers, tiles, props, props2, props3, props4, pages, fx, ui, scenes, sky, winding
 
-props.ALL.update(props2.ALL); props.ALL.update(props3.ALL); props.ALL.update(props4.ALL); props.ALL.update(soldiers.ALL)
+props.ALL.update(props2.ALL); props.ALL.update(props3.ALL); props.ALL.update(props4.ALL); props.ALL.update(soldiers.ALL); props.ALL.update(winding.ALL)
 # Outfit plus whatever is in hand, as the levels need them
 SHEETS = ['prisoner', 'guard', 'jerkin_none', 'jerkin_lantern', 'studded_none', 'studded_lantern', 'studded_hammer', 'mail_none', 'mail_lantern', 'mail_hammer', 'storm',
           *[f'{o}_{g}' for o, n in (('runed', 3), ('plate', 4), ('aegis', 5)) for g in ('none', 'lantern', 'hammer', 'spear', 'shield')[:n]]]
@@ -37,8 +37,13 @@ def do_shade(name, tier, eye):
 
 
 def do_tiles(kind):
-    c = tiles.build(kind)
+    c = winding.TILES[kind]() if kind in winding.TILES else tiles.build(kind)
     save(c.image(), 'tiles', f'{kind}.png'); save(c.normal(), 'tiles', f'{kind}_n.png')
+
+
+def do_strip(name):
+    a, n = sheet(winding.STRIPS[name](), 8)
+    save(a, 'winding', f'{name}.png'); save(n, 'winding', f'{name}_n.png')
 
 
 def do_sky(name):
@@ -81,7 +86,8 @@ if __name__ == '__main__':
     want = lambda *names: not only or any(n in only for n in names)
     with ProcessPoolExecutor(max(2, min(8, (os.cpu_count() or 2) // 2))) as ex:
         jobs = [ex.submit(do_hero, k) for k in SHEETS + hero.TIERS + soldiers.KINDS if want(k, 'hero')]
-        jobs += [ex.submit(do_tiles, k) for k in ('dungeon', 'throne', 'cistern', 'forge', 'library', 'chapel', 'keep', 'meadow') if want(k, 'tiles')]
+        jobs += [ex.submit(do_tiles, k) for k in ('dungeon', 'throne', 'cistern', 'forge', 'library', 'chapel', 'keep', 'meadow', *winding.TILES) if want(k, 'tiles')]
+        jobs += [ex.submit(do_strip, k) for k in winding.STRIPS if want(k, 'winding')]
         jobs += [ex.submit(do_shade, *k) for k in (('shade', 'aegis', 'e8a0ff'), ('hollow', 'dawn', 'ff7ac8'), ('empty', 'guard', 'b48cf0')) if want(k[0], 'hero')]
         jobs += [ex.submit(do_sky, k) for k in sky.ALL if want(k, 'sky')]
         jobs += [ex.submit(do_atlas, j) for j in ('props', 'fx', 'ui') if want(j)]
